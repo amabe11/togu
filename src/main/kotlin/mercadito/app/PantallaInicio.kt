@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import mercadito.animacion.DemoAnimacion
 import mercadito.datos.BaseDeDatos
 
 /** Datos que muestra cada tarjeta de módulo en la pantalla de inicio. */
@@ -120,6 +121,9 @@ fun PantallaInicio(onNavegar: (Pantalla) -> Unit) {
                 Text(it, style = MaterialTheme.typography.bodyMedium)
             }
         }
+
+        // PROVISIONAL: valida el framework de animación. Se quita en A6.
+        DemoAnimacion(modifier = Modifier.fillMaxWidth())
     }
 
     if (confirmando) {
