@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
@@ -56,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import mercadito.animacion.rememberControladorAnimacion
 import kotlin.math.roundToInt
 
 /**
@@ -77,8 +77,18 @@ fun PantallaInventario() {
         }
     }
 
+    val controlador = rememberControladorAnimacion<PasoSegmentTree>()
+    // true mientras la animación cargada es de una consulta: el resultado se muestra al final.
+    var animandoConsulta by remember { mutableStateOf(false) }
+
     // Se relee la BD cada vez que se entra a la pantalla (por ejemplo, después de "Restaurar").
     LaunchedEffect(Unit) { intentar { estado.cargar() } }
+
+    // Si los árboles se reconstruyen (cambió n o el orden), las fotos cargadas ya no corresponden.
+    LaunchedEffect(estado.arbolSuma) {
+        controlador.cargar(emptyList(), reproducir = false)
+        animandoConsulta = false
+    }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { relleno ->
         Row(
@@ -86,29 +96,41 @@ fun PantallaInventario() {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Column(
-                modifier = Modifier.weight(0.4f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(0.36f).fillMaxHeight().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Inventario", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 SeccionEstantes(estado, ::intentar)
-                SeccionMovimiento(estado, ::intentar)
+                SeccionMovimiento(estado) { tipo, cantidad ->
+                    intentar {
+                        // Guarda, actualiza los dos árboles y anima el árbol elegido.
+                        controlador.cargar(estado.registrar(tipo, cantidad))
+                        animandoConsulta = false
+                    }
+                }
                 SeccionHistorial(estado)
-                SeccionConsulta(estado, ::intentar)
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(0.6f)
-                    .fillMaxHeight()
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    "Visualización (A5)",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.outline,
+                SeccionConsulta(
+                    estado = estado,
+                    intentar = ::intentar,
+                    mostrarResultado = !animandoConsulta || controlador.esUltimo,
+                    onConsultar = {
+                        intentar {
+                            controlador.cargar(estado.consultarConTraza())
+                            animandoConsulta = true
+                        }
+                    },
                 )
             }
+
+            VistaSegmentTree(
+                estado = estado,
+                controlador = controlador,
+                intentar = ::intentar,
+                modifier = Modifier
+                    .weight(0.64f)
+                    .fillMaxHeight()
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
+            )
         }
     }
 }
@@ -329,8 +351,9 @@ private fun DialogoEstante(
 
 // ---------------------------------------------------------------- Movimientos
 
+/** [onRegistrar] recibe el tipo y el texto de la cantidad; la pantalla guarda y anima. */
 @Composable
-private fun SeccionMovimiento(estado: EstadoInventario, intentar: (() -> Unit) -> Unit) {
+private fun SeccionMovimiento(estado: EstadoInventario, onRegistrar: (TipoMovimiento, String) -> Unit) {
     var cantidad by remember { mutableStateOf("") }
     val seleccionado = estado.estanteSeleccionado
 
@@ -348,14 +371,14 @@ private fun SeccionMovimiento(estado: EstadoInventario, intentar: (() -> Unit) -
             enabled = seleccionado != null,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((tipo, texto) in listOf(
                 TipoMovimiento.VENTA to "Vender",
                 TipoMovimiento.REPOSICION to "Reponer",
                 TipoMovimiento.AJUSTE to "Ajustar",
             )) {
                 Button(
-                    onClick = { intentar { estado.registrar(tipo, cantidad) } },
+                    onClick = { onRegistrar(tipo, cantidad) },
                     enabled = seleccionado != null,
                     colors = if (tipo == TipoMovimiento.VENTA) ButtonDefaults.buttonColors()
                     else ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
@@ -387,8 +410,14 @@ private fun SeccionHistorial(estado: EstadoInventario) {
 
 // ---------------------------------------------------------------- Consulta por rango
 
+/** El resultado se oculta mientras se anima la consulta y aparece al llegar al último paso. */
 @Composable
-private fun SeccionConsulta(estado: EstadoInventario, intentar: (() -> Unit) -> Unit) {
+private fun SeccionConsulta(
+    estado: EstadoInventario,
+    intentar: (() -> Unit) -> Unit,
+    mostrarResultado: Boolean,
+    onConsultar: () -> Unit,
+) {
     val n = estado.estantes.size
     val rango = estado.rango
 
@@ -445,10 +474,10 @@ private fun SeccionConsulta(estado: EstadoInventario, intentar: (() -> Unit) -> 
                     ) { Text(op.etiqueta) }
                 }
             }
-            Button(onClick = { intentar { estado.consultar() } }) { Text("Consultar") }
+            Button(onClick = onConsultar) { Text("Consultar") }
         }
 
-        estado.resultado?.let {
+        estado.resultado?.takeIf { mostrarResultado }?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.headlineSmall,

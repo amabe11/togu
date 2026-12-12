@@ -30,6 +30,11 @@ class EstadoInventario {
     var rango: IntRange by mutableStateOf(0..0)
     var operacion: Operacion by mutableStateOf(Operacion.SUMA)
 
+    /** Qué árbol se muestra y anima en la visualización (A5). */
+    var arbolAnimado: Operacion by mutableStateOf(Operacion.SUMA)
+
+    fun arbol(op: Operacion): SegmentTree = if (op == Operacion.SUMA) arbolSuma else arbolMinimo
+
     /** Texto del último resultado de consulta, o null si no hay. */
     var resultado: String? by mutableStateOf(null)
         private set
@@ -78,52 +83,75 @@ class EstadoInventario {
 
     /**
      * Venta, reposición o ajuste del estante seleccionado.
-     * 1) guarda en la BD (transacción), 2) actualiza la hoja en los DOS árboles en O(log n),
-     * 3) reemplaza ese estante en la lista para que la tabla se redibuje.
-     * Devuelve el estante con su nuevo stock.
+     * 1) guarda en la BD (transacción), 2) actualiza la hoja en los DOS árboles en O(log n):
+     *    el árbol animado con `trazaActualizacion` (registra los pasos) y el otro con `actualizar`
+     *    sin pasos, 3) reemplaza ese estante en la lista para que la tabla se redibuje.
+     * Devuelve los pasos de la actualización del árbol animado.
      */
-    fun registrar(tipo: TipoMovimiento, cantidadTexto: String): Estante {
+    fun registrar(tipo: TipoMovimiento, cantidadTexto: String): List<PasoSegmentTree> {
         val estante = estanteSeleccionado ?: throw IllegalArgumentException("Selecciona un estante")
         val cantidad = cantidadTexto.trim().toIntOrNull()
             ?: throw IllegalArgumentException("La cantidad debe ser un número entero")
 
         val actualizado = InventarioRepositorio.registrarMovimiento(estante.id, tipo, cantidad)
 
-        arbolSuma.actualizar(actualizado.posicion, actualizado.stock)
-        arbolMinimo.actualizar(actualizado.posicion, actualizado.stock)
+        val pasos = arbol(arbolAnimado).trazaActualizacion(actualizado.posicion, actualizado.stock)
+        val otro = if (arbolAnimado == Operacion.SUMA) Operacion.MINIMO else Operacion.SUMA
+        arbol(otro).actualizar(actualizado.posicion, actualizado.stock)
 
         estantes = estantes.map { if (it.id == actualizado.id) actualizado else it }
         movimientos = InventarioRepositorio.listarMovimientos()
         if (resultado != null) consultar() // que el resultado mostrado no quede desactualizado
-        return actualizado
+        return pasos
     }
+
+    /** Construcción completa del árbol animado, paso a paso (no cambia el resultado: reconstruye igual). */
+    fun trazaConstruccion(): List<PasoSegmentTree> = arbol(arbolAnimado).trazaConstruccion()
 
     /** Pone el rango de la consulta en el bloque de la categoría. */
     fun elegirCategoria(categoria: String) {
         InventarioRepositorio.rangoDeCategoria(categoria)?.let { rango = it }
     }
 
-    /** Consulta [a, b] en el árbol de la operación elegida y arma el texto del resultado. */
+    /** Consulta [a, b] en el árbol de la operación elegida (sin pasos) y arma el texto del resultado. */
     fun consultar(): Int {
+        validarConsulta()
+        val valor = arbol(operacion).consulta(rango.first, rango.last)
+        armarResultado(valor)
+        return valor
+    }
+
+    /**
+     * Igual que [consultar], pero registrando los pasos para la animación. El árbol animado pasa
+     * a ser el de la operación consultada, para que lo que se ve coincida con el resultado.
+     */
+    fun consultarConTraza(): List<PasoSegmentTree> {
+        validarConsulta()
+        arbolAnimado = operacion
+        val (valor, pasos) = arbol(operacion).trazaConsulta(rango.first, rango.last)
+        armarResultado(valor)
+        return pasos
+    }
+
+    private fun validarConsulta() {
         if (estantes.isEmpty()) throw IllegalArgumentException("No hay estantes para consultar")
+    }
+
+    private fun armarResultado(valor: Int) {
         val a = rango.first
         val b = rango.last
         val etiquetaRango = if (a == b) "el estante $a" else "estantes $a–$b"
-        return when (operacion) {
+        when (operacion) {
             Operacion.SUMA -> {
-                val total = arbolSuma.consulta(a, b)
-                resultado = "Stock total en $etiquetaRango: $total unidades"
+                resultado = "Stock total en $etiquetaRango: $valor unidades"
                 resultadoEsAlerta = false
-                total
             }
             Operacion.MINIMO -> {
-                val minimo = arbolMinimo.consulta(a, b)
                 // El árbol da el valor; para nombrar el producto buscamos cuál estante lo tiene.
-                val producto = estantes.subList(a, b + 1).first { it.stock == minimo }.producto
-                resultadoEsAlerta = minimo < UMBRAL_REPONER
-                resultado = "Stock mínimo en $etiquetaRango: $minimo ($producto)" +
+                val producto = estantes.subList(a, b + 1).first { it.stock == valor }.producto
+                resultadoEsAlerta = valor < UMBRAL_REPONER
+                resultado = "Stock mínimo en $etiquetaRango: $valor ($producto)" +
                     if (resultadoEsAlerta) ". ¡Reponer!" else ""
-                minimo
             }
         }
     }
