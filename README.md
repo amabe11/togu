@@ -51,7 +51,7 @@ Al iniciar por primera vez, la app crea automáticamente la base de datos SQLite
 ```powershell
 .\gradlew.bat test
 ```
-Actualmente la suite cuenta con **71 tests** distribuidos en 9 clases de prueba (lógica pura contra fuerza bruta/Floyd-Warshall, controlador de animación y repositorios SQLite con base temporal).
+Actualmente la suite cuenta con **73 tests** distribuidos en 9 clases de prueba (lógica pura contra fuerza bruta/Floyd-Warshall, controlador de animación y repositorios SQLite con base temporal).
 
 ### Compilar y empaquetar (opcional)
 ```powershell

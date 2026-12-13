@@ -9,7 +9,7 @@
 - Proyecto Final de Algorítmica II · Aplicación de escritorio en Kotlin + Compose Multiplatform Desktop (Material 3) + SQLite.
 - Tres problemas reales de un negocio resueltos con algoritmos clásicos vistos en clase.
 - Visualización paso a paso generada desde la ejecución real de cada algoritmo.
-- Equipo: Integrante A *(Completar nombre)* · Integrante B *(Completar nombre)* · Integrante C *(Completar nombre)*.
+- Equipo: Alvin Alejo (Inventario) · Diego Machicao (Envíos) · Paolo Elias (Sedes).
 
 **Imagen o captura sugerida:**
 - Captura de la pantalla de bienvenida (`docs/capturas/inicio.png`).
@@ -104,7 +104,7 @@
 **Título:** Verificación automática y pruebas manuales cruzadas
 
 **Viñetas:**
-- **71 tests automatizados en verde (`.\gradlew.bat test`):** 9 clases cubriendo algoritmos, animación, base de datos y repositorios.
+- **73 tests automatizados en verde (`.\gradlew.bat test`):** 9 clases cubriendo algoritmos, animación, base de datos y repositorios.
 - **Validación contra algoritmos de referencia:**
   - Segment Tree probado contra fuerza bruta en **300 arreglos aleatorios**.
   - Búsqueda binaria probada contra búsqueda lineal en **500 instancias aleatorias** + verificación de monotonicidad.
@@ -113,7 +113,7 @@
 - **QA manual cruzado:** 23 casos documentados en `docs/plan-pruebas.md` (Inventario, Envíos, Sedes y General).
 
 **Imagen o captura sugerida:**
-- Captura de la salida exitosa de `.\gradlew.bat test` (71 tests, 0 fallos) junto a la tabla resumen de pruebas por módulo.
+- Captura de la salida exitosa de `.\gradlew.bat test` (73 tests, 0 fallos) junto a la tabla resumen de pruebas por módulo.
 
 ---
 

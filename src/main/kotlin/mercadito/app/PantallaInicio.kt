@@ -50,6 +50,7 @@ private data class InfoModulo(
     val algoritmo: String,
     val complejidad: String,
     val responsable: String,
+    val integrante: String,
 )
 
 private val modulos = listOf(
@@ -60,6 +61,7 @@ private val modulos = listOf(
         algoritmo = "Segment Tree (suma y mínimo) con actualización puntual",
         complejidad = "O(log n) por consulta y actualización",
         responsable = "A",
+        integrante = "Alvin Alejo",
     ),
     InfoModulo(
         pantalla = Pantalla.ENVIOS,
@@ -68,6 +70,7 @@ private val modulos = listOf(
         algoritmo = "Búsqueda binaria sobre la respuesta + factibilidad",
         complejidad = "O(n·log(suma − máx))",
         responsable = "B",
+        integrante = "Diego Machicao",
     ),
     InfoModulo(
         pantalla = Pantalla.SEDES,
@@ -76,6 +79,7 @@ private val modulos = listOf(
         algoritmo = "Dijkstra con set<pair> (TreeSet)",
         complejidad = "O((V + E)·log V)",
         responsable = "C",
+        integrante = "Paolo Elias",
     ),
 )
 
@@ -181,7 +185,7 @@ private fun TarjetaModulo(modulo: InfoModulo, onIr: () -> Unit, modifier: Modifi
             Dato("Problema", modulo.problema)
             Dato("Algoritmo", modulo.algoritmo)
             Dato("Complejidad", modulo.complejidad)
-            Dato("Responsable", modulo.responsable)
+            Dato("Responsable", modulo.integrante)
             Spacer(Modifier.weight(1f))
             Button(onClick = onIr) {
                 Text("Ir a ${modulo.pantalla.titulo}")
@@ -200,7 +204,7 @@ private fun Dato(etiqueta: String, valor: String) {
     }
 }
 
-/** Integrantes del equipo. Reemplazar "Integrante A/B/C" por los nombres reales antes de la entrega. */
+/** Integrantes del equipo, con el módulo que desarrolló cada uno (los mismos nombres que en el README). */
 @Composable
 private fun SeccionIntegrantes() {
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -210,7 +214,7 @@ private fun SeccionIntegrantes() {
             for (modulo in modulos) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Integrante ${modulo.responsable}",
+                        modulo.integrante,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.width(220.dp),

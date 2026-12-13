@@ -260,7 +260,7 @@ private fun SeccionTablaIteraciones(
                     }
 
                     // Fila de la iteración en curso mientras factibilidad(mid) se está animando.
-                    if (enEvaluacion && paso != null) {
+                    if (enEvaluacion) {
                         item {
                             Row(
                                 modifier = Modifier
@@ -324,7 +324,7 @@ private fun SeccionGraficoMonotonia(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(150.dp)
+                .height(170.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(ColoresAnimacion.FONDO_LIENZO)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)),
@@ -332,8 +332,9 @@ private fun SeccionGraficoMonotonia(
             Canvas(modifier = Modifier.matchParentSize().padding(4.dp)) {
                 val padLeft = 34.dp.toPx()
                 val padRight = 14.dp.toPx()
-                val padTop = 12.dp.toPx()
-                val padBottom = 22.dp.toPx()
+                // Márgenes pensados para etiquetas de 13 sp (legibles en el proyector).
+                val padTop = 20.dp.toPx()
+                val padBottom = 26.dp.toPx()
 
                 val plotW = (size.width - padLeft - padRight).coerceAtLeast(10f)
                 val plotH = (size.height - padTop - padBottom).coerceAtLeast(10f)
@@ -370,7 +371,7 @@ private fun SeccionGraficoMonotonia(
                 // Etiquetas del eje Y (máximo y 1)
                 val labelMaxY = textMeasurer.measure(
                     "$maxY",
-                    style = TextStyle(fontSize = 10.sp, color = ColoresAnimacion.BORDE),
+                    style = TextStyle(fontSize = 13.sp, color = ColoresAnimacion.BORDE),
                 )
                 drawText(
                     labelMaxY,
@@ -379,7 +380,7 @@ private fun SeccionGraficoMonotonia(
 
                 val labelUno = textMeasurer.measure(
                     "1",
-                    style = TextStyle(fontSize = 10.sp, color = ColoresAnimacion.BORDE),
+                    style = TextStyle(fontSize = 13.sp, color = ColoresAnimacion.BORDE),
                 )
                 drawText(
                     labelUno,
@@ -389,7 +390,7 @@ private fun SeccionGraficoMonotonia(
                 // Etiquetas del eje X (A y B)
                 val labelA = textMeasurer.measure(
                     "$a kg",
-                    style = TextStyle(fontSize = 10.sp, color = ColoresAnimacion.BORDE),
+                    style = TextStyle(fontSize = 13.sp, color = ColoresAnimacion.BORDE),
                 )
                 drawText(
                     labelA,
@@ -399,7 +400,7 @@ private fun SeccionGraficoMonotonia(
                 if (b > a) {
                     val labelB = textMeasurer.measure(
                         "$b kg",
-                        style = TextStyle(fontSize = 10.sp, color = ColoresAnimacion.BORDE),
+                        style = TextStyle(fontSize = 13.sp, color = ColoresAnimacion.BORDE),
                     )
                     drawText(
                         labelB,
@@ -418,7 +419,7 @@ private fun SeccionGraficoMonotonia(
                 )
                 val labelD = textMeasurer.measure(
                     "D = $dias",
-                    style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.ACTUAL),
+                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.ACTUAL),
                 )
                 drawText(
                     labelD,
@@ -474,7 +475,7 @@ private fun SeccionGraficoMonotonia(
                     )
                     val labelResp = textMeasurer.measure(
                         "${paso.respuesta} kg",
-                        style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.CAMINO),
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.CAMINO),
                     )
                     val xLabelResp = (xResp - labelResp.size.width / 2f)
                         .coerceIn(padLeft, (size.width - labelResp.size.width - 2.dp.toPx()).coerceAtLeast(padLeft))

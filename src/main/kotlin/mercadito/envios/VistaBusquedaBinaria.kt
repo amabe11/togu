@@ -154,12 +154,12 @@ fun VistaBusquedaBinaria(
 
             // Marcas verticales y etiquetas de los extremos A y B
             drawLine(ColoresAnimacion.BORDE, Offset(xA, yLine - 7.dp.toPx()), Offset(xA, yLine + 7.dp.toPx()), 2.dp.toPx())
-            val labelA = textMeasurer.measure("$A kg", TextStyle(fontSize = 11.sp, color = ColoresAnimacion.BORDE))
+            val labelA = textMeasurer.measure("$A kg", TextStyle(fontSize = 13.sp, color = ColoresAnimacion.BORDE))
             drawText(labelA, topLeft = Offset(xA - labelA.size.width / 2f, yLine + 10.dp.toPx()))
 
             if (B > A) {
                 drawLine(ColoresAnimacion.BORDE, Offset(xB, yLine - 7.dp.toPx()), Offset(xB, yLine + 7.dp.toPx()), 2.dp.toPx())
-                val labelB = textMeasurer.measure("$B kg", TextStyle(fontSize = 11.sp, color = ColoresAnimacion.BORDE))
+                val labelB = textMeasurer.measure("$B kg", TextStyle(fontSize = 13.sp, color = ColoresAnimacion.BORDE))
                 drawText(labelB, topLeft = Offset(xB - labelB.size.width / 2f, yLine + 10.dp.toPx()))
             }
 
@@ -173,7 +173,7 @@ fun VistaBusquedaBinaria(
             drawPath(pathIzq, color = ColoresAnimacion.ACTUAL)
             val textIzq = textMeasurer.measure(
                 "izq = ${izqAnim.toInt()}",
-                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.ACTUAL)
+                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.ACTUAL)
             )
             val yOffsetIzq = if (kotlin.math.abs(xDer - xIzq) < 76.dp.toPx()) yLine - 44.dp.toPx() else yLine - 28.dp.toPx()
             drawText(textIzq, topLeft = Offset(xIzq - textIzq.size.width / 2f, yOffsetIzq))
@@ -185,10 +185,11 @@ fun VistaBusquedaBinaria(
                 lineTo(xDer + 7.dp.toPx(), yLine - 12.dp.toPx())
                 close()
             }
-            drawPath(pathDer, color = ColoresAnimacion.ACEPTADO)
+            // der va en morado (CAMINO): el verde ya significa "paquete que entra" y der termina siendo la respuesta.
+            drawPath(pathDer, color = ColoresAnimacion.CAMINO)
             val textDer = textMeasurer.measure(
                 "der = ${derAnim.toInt()}",
-                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.ACEPTADO)
+                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.CAMINO)
             )
             drawText(textDer, topLeft = Offset(xDer - textDer.size.width / 2f, yLine - 28.dp.toPx()))
 
@@ -203,7 +204,7 @@ fun VistaBusquedaBinaria(
                 drawPath(pathMid, color = ColoresAnimacion.PARCIAL)
                 val textMid = textMeasurer.measure(
                     "mid = ${midAnim.toInt()}",
-                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.PARCIAL)
+                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.PARCIAL)
                 )
                 drawText(textMid, topLeft = Offset(xMid - textMid.size.width / 2f, yLine + 14.dp.toPx()))
             }
@@ -280,7 +281,7 @@ fun VistaBusquedaBinaria(
 
             val labelLimit = textMeasurer.measure(
                 "Límite $capMid kg",
-                style = TextStyle(fontSize = 10.sp, color = ColoresAnimacion.BORDE)
+                style = TextStyle(fontSize = 13.sp, color = ColoresAnimacion.BORDE)
             )
             val xLabelLimit = (xLimitMid - labelLimit.size.width / 2f)
                 .coerceIn(cargoStartX, (width - labelLimit.size.width - 4.dp.toPx()).coerceAtLeast(cargoStartX))
@@ -297,7 +298,7 @@ fun VistaBusquedaBinaria(
                 val colorEtiquetaDia = if (d <= dias) ColoresAnimacion.TEXTO else ColoresAnimacion.DESCARTADO
                 val layoutDia = textMeasurer.measure(
                     textoDia,
-                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorEtiquetaDia)
+                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colorEtiquetaDia)
                 )
                 drawText(layoutDia, topLeft = Offset(4.dp.toPx(), yRowTop + 10.dp.toPx()))
 
@@ -356,14 +357,14 @@ fun VistaBusquedaBinaria(
                         // Texto dentro del bloque del paquete (Ej: "P1 (10k)" o "P1")
                         val layoutCompleto = textMeasurer.measure(
                             "P${i + 1} (${peso}k)",
-                            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.TEXTO)
+                            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.TEXTO)
                         )
                         val layoutPaquete = if (layoutCompleto.size.width <= blockWidth - 6.dp.toPx()) {
                             layoutCompleto
                         } else {
                             textMeasurer.measure(
                                 "P${i + 1}",
-                                style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.TEXTO)
+                                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.TEXTO)
                             )
                         }
                         if (layoutPaquete.size.width <= blockWidth - 4.dp.toPx()) {
