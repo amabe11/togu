@@ -2,7 +2,6 @@ package mercadito.envios
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +19,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalShipping
@@ -52,6 +53,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import mercadito.animacion.ColoresAnimacion
+import mercadito.animacion.ItemLeyenda
+import mercadito.animacion.PlantillaVisualizacion
+import mercadito.animacion.rememberControladorAnimacion
 
 /**
  * Pantalla principal del módulo Envíos (Capacidad mínima con Búsqueda Binaria).
@@ -62,6 +67,7 @@ import kotlinx.coroutines.launch
 fun PantallaEnvios() {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val controlador = rememberControladorAnimacion<PasoBusqueda>()
 
     var paquetes by remember { mutableStateOf<List<Paquete>>(emptyList()) }
     var calculos by remember { mutableStateOf<List<CalculoEnvio>>(emptyList()) }
@@ -71,6 +77,9 @@ fun PantallaEnvios() {
     var planResultado by remember { mutableStateOf<String?>(null) }
     var iteracionesResultado by remember { mutableStateOf<Int?>(null) }
     var pasosBusqueda by remember { mutableStateOf<List<PasoBusqueda>?>(null) }
+    var pesosAnimacion by remember { mutableStateOf<List<Int>?>(null) }
+    var diasAnimacion by remember { mutableStateOf<Int?>(null) }
+    var mostrarPanelGestion by remember { mutableStateOf(true) }
 
     // Estados de diálogos
     var mostrarDialogoAgregar by remember { mutableStateOf(false) }
@@ -132,6 +141,11 @@ fun PantallaEnvios() {
             planResultado = planTexto
             iteracionesResultado = totalIteraciones
             pasosBusqueda = pasos
+            pesosAnimacion = pesos
+            diasAnimacion = dias
+
+            // Cargar los pasos en el controlador de animación
+            controlador.cargar(pasos)
 
             // Recargar lista de cálculos
             calculos = EnviosRepositorio.listarCalculos()
@@ -150,94 +164,123 @@ fun PantallaEnvios() {
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Columna izquierda (~40%, con scroll vertical)
-            Column(
-                modifier = Modifier
-                    .weight(0.4f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Título de la sección
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.LocalShipping,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
-                    Text(
-                        "Gestión de Envíos",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                // Sección 1: Cola de despacho
-                SeccionColaDespacho(
-                    paquetes = paquetes,
-                    onAgregarClick = { mostrarDialogoAgregar = true },
-                    onEditarClick = { paquete -> paqueteAEditar = paquete },
-                    onEliminarClick = { paquete -> paqueteAEliminar = paquete },
-                    onMoverClick = { paquete, haciaArriba ->
-                        try {
-                            EnviosRepositorio.moverPaquete(paquete.id, haciaArriba)
-                            cargarDatos()
-                        } catch (e: Exception) {
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Error al mover paquete: ${e.message}")
-                            }
+            // Columna izquierda (~34%, con scroll vertical y opción de ocultar para ampliar la animación)
+            if (mostrarPanelGestion) {
+                Column(
+                    modifier = Modifier
+                        .weight(0.34f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Título de la sección y botón para colapsar el panel izquierdo
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Default.LocalShipping,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                        Text(
+                            "Gestión de Envíos",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { mostrarPanelGestion = false }) {
+                            Icon(
+                                Icons.Default.ChevronLeft,
+                                contentDescription = "Ocultar panel de gestión"
+                            )
                         }
                     }
-                )
 
-                // Sección 2: Parámetros
-                SeccionParametros(
-                    diasTexto = diasTexto,
-                    onDiasChange = { diasTexto = it },
-                    cantPaquetes = paquetes.size,
-                    onCalcularClick = { ejecutarCalculo() }
-                )
-
-                // Sección 3: Resultado del cálculo
-                capacidadResultado?.let { capMin ->
-                    SeccionResultado(
-                        capacidadMinima = capMin,
-                        planDeCarga = planResultado ?: "",
-                        iteraciones = iteracionesResultado ?: 0
+                    // Sección 1: Cola de despacho
+                    SeccionColaDespacho(
+                        paquetes = paquetes,
+                        onAgregarClick = { mostrarDialogoAgregar = true },
+                        onEditarClick = { paquete -> paqueteAEditar = paquete },
+                        onEliminarClick = { paquete -> paqueteAEliminar = paquete },
+                        onMoverClick = { paquete, haciaArriba ->
+                            try {
+                                EnviosRepositorio.moverPaquete(paquete.id, haciaArriba)
+                                cargarDatos()
+                            } catch (e: Exception) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Error al mover paquete: ${e.message}")
+                                }
+                            }
+                        }
                     )
-                }
 
-                // Sección 4: Historial de cálculos
-                SeccionHistorial(calculos = calculos)
+                    // Sección 2: Parámetros
+                    SeccionParametros(
+                        diasTexto = diasTexto,
+                        onDiasChange = { diasTexto = it },
+                        cantPaquetes = paquetes.size,
+                        onCalcularClick = { ejecutarCalculo() }
+                    )
+
+                    // Sección 3: Resultado del cálculo
+                    capacidadResultado?.let { capMin ->
+                        SeccionResultado(
+                            capacidadMinima = capMin,
+                            planDeCarga = planResultado ?: "",
+                            iteraciones = iteracionesResultado ?: 0
+                        )
+                    }
+
+                    // Sección 4: Historial de cálculos
+                    SeccionHistorial(calculos = calculos)
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .width(44.dp)
+                        .fillMaxHeight()
+                        .padding(top = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    IconButton(onClick = { mostrarPanelGestion = true }) {
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = "Mostrar panel de gestión"
+                        )
+                    }
+                }
             }
 
             VerticalDivider()
 
-            // Columna derecha (~60%): Visualización (B5)
-            Box(
+            // Columna derecha (~66% o 100% si el panel izquierdo está oculto): Visualización (B5)
+            val pesos = pesosAnimacion ?: paquetes.map { it.peso }
+            val dias = diasAnimacion ?: (diasTexto.toIntOrNull()?.coerceAtLeast(1) ?: 1)
+
+            // Leyenda concisa para que título y leyenda quepan en una sola fila sin envolverse verticalmente.
+            val leyenda = listOf(
+                ItemLeyenda(ColoresAnimacion.ACTUAL, "izq"),
+                ItemLeyenda(ColoresAnimacion.ACEPTADO, "der"),
+                ItemLeyenda(ColoresAnimacion.PARCIAL, "mid"),
+                ItemLeyenda(ColoresAnimacion.INACTIVO, "Descartada"),
+                ItemLeyenda(ColoresAnimacion.DESCARTADO, "No entra"),
+                ItemLeyenda(ColoresAnimacion.ACEPTADO, "En límite")
+            )
+
+            PlantillaVisualizacion(
+                controlador = controlador,
+                titulo = "Búsqueda binaria",
+                lineasCodigo = CODIGO_BUSQUEDA,
+                leyenda = leyenda,
                 modifier = Modifier
-                    .weight(0.6f)
+                    .weight(if (mostrarPanelGestion) 0.66f else 1f)
                     .fillMaxHeight()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Visualización (B5)",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+            ) { paso ->
+                VistaBusquedaBinaria(paso = paso, pesos = pesos, dias = dias)
             }
         }
     }
@@ -350,10 +393,10 @@ private fun SeccionColaDespacho(
                         .padding(vertical = 8.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("N°", modifier = Modifier.weight(0.12f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                    Text("Descripción", modifier = Modifier.weight(0.48f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                    Text("Peso", modifier = Modifier.weight(0.20f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
-                    Text("Acciones", modifier = Modifier.weight(0.20f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    Text("N°", modifier = Modifier.weight(0.10f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    Text("Descripción", modifier = Modifier.weight(0.41f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    Text("Peso", modifier = Modifier.weight(0.19f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    Text("Acciones", modifier = Modifier.weight(0.30f), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                 }
                 HorizontalDivider()
 
@@ -365,10 +408,10 @@ private fun SeccionColaDespacho(
                             .padding(vertical = 4.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${paquete.orden}", modifier = Modifier.weight(0.12f), style = MaterialTheme.typography.bodySmall)
-                        Text(paquete.descripcion, modifier = Modifier.weight(0.48f), style = MaterialTheme.typography.bodySmall)
-                        Text("${paquete.peso} kg", modifier = Modifier.weight(0.20f), style = MaterialTheme.typography.bodySmall)
-                        Row(modifier = Modifier.weight(0.20f), horizontalArrangement = Arrangement.Start) {
+                        Text("${paquete.orden}", modifier = Modifier.weight(0.10f), style = MaterialTheme.typography.bodySmall)
+                        Text(paquete.descripcion, modifier = Modifier.weight(0.41f), style = MaterialTheme.typography.bodySmall)
+                        Text("${paquete.peso} kg", modifier = Modifier.weight(0.19f), style = MaterialTheme.typography.bodySmall)
+                        Row(modifier = Modifier.weight(0.30f), horizontalArrangement = Arrangement.Start) {
                             IconButton(
                                 onClick = { onMoverClick(paquete, true) },
                                 enabled = index > 0,
