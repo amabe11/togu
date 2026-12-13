@@ -4,19 +4,19 @@ Código: `src/main/kotlin/mercadito/sedes/Dijkstra.kt`. Es la traducción fiel d
 
 ---
 
-## 1. La idea del algoritmo
+## 1. La Idea Voraz (Greedy)
 En el módulo de Sedes se busca calcular la distancia mínima desde una sede central (origen) hacia todas las demás sedes del sistema logístico, además de construir la matriz completa de distancias mínimas (All-Pairs Shortest Path).
 
 El algoritmo de Dijkstra resuelve el problema de caminos mínimos desde un único origen (**Single-Source Shortest Path**) en grafos ponderados con pesos no negativos.
 
-- **Estrategia voraz (Greedy)**: En cada paso selecciona el nodo alcanzable no procesado que posea la menor distancia acumulada hasta ese momento.
-- **Relajación de aristas**: Para el nodo seleccionado, revisa todas sus aristas incidentes `(nodo, vecino)` con peso `peso`. Si `dist[nodo] + peso < dist[vecino]`, se ha encontrado un camino más corto hacia `vecino`, por lo que se actualiza su distancia y su predecesor `p[vecino] = nodo`.
+- **Estrategia voraz**: En cada paso selecciona el nodo alcanzable no procesado que posea la menor distancia acumulada hasta ese momento.
+- **Relajación de aristas**: Para el nodo seleccionado `nodo`, examina cada arista incidente `(nodo, vecino)` con peso `peso`. Si `dist[nodo] + peso < dist[vecino]`, se ha encontrado un camino más corto hacia `vecino`, por lo que se actualiza su distancia `dist[vecino] = dist[nodo] + peso` y su predecesor `p[vecino] = nodo`.
 
 ---
 
 ## 2. Traducción Fiel del Código de Clase (`Clase08-Dijkstra.cpp`)
 
-En la versión de C++ vista en clase, la cola de prioridad se implementa con `std::set<pair<int, int>>` donde cada elemento es la pareja `(distancia, nodo)`. En Kotlin se replica exactamente usando un `TreeSet` ordenado vía `sortedSetOf(compareBy({ it.first }, { it.second }))`.
+En C++ la cola de prioridad se implementa mediante `std::set<pair<int, int>>` donde cada elemento es el par `(distancia, nodo)`. En Kotlin se replica idénticamente usando `TreeSet` ordenado vía `sortedSetOf(compareBy({ it.first }, { it.second }))`.
 
 | Concepto C++ (`Clase08-Dijkstra.cpp`) | Traducción Kotlin (`Dijkstra.kt`) | Propósito |
 |---|---|---|
@@ -31,22 +31,23 @@ En la versión de C++ vista en clase, la cola de prioridad se implementa con `st
 
 ## 3. Preguntas Clave para la Defensa
 
-### ¿Por qué se borra el par viejo del `set` antes de insertar el nuevo?
-En C++, `std::set` (y en Kotlin `TreeSet`) almacena los elementos ordenados y **no permite modificar las claves** de los elementos ya insertados sin romper el orden interno del árbol rojo-negro.
+### ¿Por qué el `set` funciona como cola de prioridad y cómo borrar el par viejo simula *decrease-key*?
+`std::set` en C++ (y `TreeSet` en Kotlin) almacena sus elementos ordenados y **no permite modificar las claves** de elementos que ya residen en la estructura sin romper su orden interno (árbol rojo-negro).
 
-Cuando se descubre un camino más corto hacia un nodo `nodoVecino` cuya distancia anterior era `dist[nodoVecino] != INT_MAX`, en el set ya existe la pareja `(distVieja, nodoVecino)`.
-- Si insertáramos la nueva pareja `(distNueva, nodoVecino)` sin borrar la anterior, tendríamos **duplicados** del mismo nodo en la cola con distancias distintas.
-- Por ello, se invoca `pq.remove(Pair(dist[nodoVecino], nodoVecino))` para eliminar la pareja obsoleta antes de insertar `(distNueva, nodoVecino)`. Esto simula eficientemente la operación de **decrease-key** mantenida en tamaño máximo de $V$ elementos.
+Cuando se encuentra un camino más corto hacia un nodo `nodoVecino` que ya poseía una distancia previa (`dist[nodoVecino] != INT_MAX`), la pareja `(distVieja, nodoVecino)` se encuentra en el set.
+- Para actualizar el valor, invocamos `pq.remove(Pair(dist[nodoVecino], nodoVecino))` eliminando la pareja obsoleta.
+- Luego insertamos la pareja actualizada `(distNueva, nodoVecino)`.
+- Esto simula la operación **decrease-key** en $O(\log V)$, manteniendo el tamaño del conjunto acotado a un máximo de $V$ elementos sin generar copias duplicadas obsoletas.
 
----
+### ¿Por qué cada nodo se extrae una sola vez (sin arreglo de visitados)?
+Dijkstra presupone que los pesos de todas las aristas son estrictamente **no negativos** ($w(u, v) \ge 0$).
+1. En cada paso se extrae de la cola el nodo $u$ con menor distancia acumulada actual $d$.
+2. Como todas las aristas no recorridas tienen pesos $\ge 0$, ningún camino alternativo que pase por nodos no procesados podrá ofrecer una distancia menor hacia $u$.
+3. Por ello, la distancia `dist[u]` al momento de ser extraído queda **garantizada y confirmada como la mínima global**.
+4. Cada nodo es extraído exactamente 1 vez y se puede llevar un registro de nodos extraídos en lugar de una tabla de visitados explícita.
 
-### ¿Por qué cada nodo se extrae una sola vez de la cola?
-Dijkstra opera bajo el principio de que los pesos de las aristas son estrictamente **no negativos** ($w(u, v) \ge 0$).
-
-1. En cada iteración se extrae el par $(d, u)$ con menor distancia actual de toda la cola $pq$.
-2. Dado que todos los pesos de las aristas restantes son $\ge 0$, cualquier otro camino alternativo para llegar a $u$ pasando por otros nodos no procesados tendría una distancia acumulada $\ge d$.
-3. Por lo tanto, en el instante en que un nodo $u$ es extraído por primera vez de $pq$, la distancia `dist[u]` queda **finalizada y garantizada como la mínima global**.
-4. Cada uno de los $V$ nodos es extraído de $pq$ exactamente 1 vez.
+### ¿Por qué no sirve con pesos negativos?
+Si existieran aristas con pesos negativos, una ruta posterior podría reducir la distancia total acumulada de un nodo que **ya fue extraído** de la cola de prioridad. Como Dijkstra asume que una vez extraído un nodo su distancia es final, ignorará reducciones posteriores, produciendo resultados incorrectos o ciclos infinitos.
 
 ---
 
@@ -54,26 +55,59 @@ Dijkstra opera bajo el principio de que los pesos de las aristas son estrictamen
 
 - **Complejidad Temporal**:
   - Insertar y borrar en el `set` / `TreeSet` toma $O(\log V)$.
-  - Se realizan $V$ extracciones de la cola: $O(V \log V)$.
-  - Se examinan $E$ aristas en total. En el peor caso, cada arista genera un borrado e inserción en el set: $O(E \log V)$.
+  - Hay $V$ extracciones de la cola: $O(V \log V)$.
+  - Hay $E$ aristas que se examinan (hasta $2E$ relajaciones en grafos no dirigidos). En el peor caso, cada relajación ejecuta un borrado e inserción en el set: $O(E \log V)$.
   - Complejidad total de `dijkstra`: **$O((V + E) \log V)$**.
-  - Complejidad de `matrizDistancias` (ejecutar Dijkstra desde cada nodo): **$O(V \cdot (V + E) \log V)$**.
+  - Complejidad de `matrizDistancias` ($V$ ejecuciones de Dijkstra): **$O(V \cdot (V + E) \log V)$**.
+
+- **Comparación con Floyd-Warshall**:
+  - **Floyd-Warshall** calcula todas las parejas en **$O(V^3)$** con matriz de adyacencia.
+  - Para grafos dispersos ($E \ll V^2$), $V$ ejecuciones de Dijkstra toman **$O(V^2 \log V)$**, lo cual es significativamente más rápido que $O(V^3)$.
 
 - **Complejidad Espacial**:
   - `dist` y `p`: $O(V)$.
-  - Cola `pq`: máximo $V$ pares, $O(V)$.
+  - Cola `pq`: $O(V)$.
   - Lista de adyacencia `G`: $O(V + E)$.
   - Espacio auxiliar total: **$O(V + E)$**.
 
 ---
 
-## 5. Reconstrucción del Camino y Matriz de Distancias
+## 5. Reconstrucción del Camino
 
-1. **Reconstrucción de Caminos (`reproducirCamino`)**:
-   - Inicia en el nodo `destino` y retrocede iterativamente usando el arreglo `p` (`curr = p[curr]`) hasta alcanzar el `origen` (donde `p[origen] == origen`).
-   - Invierte la lista acumulada para obtener la secuencia correcta desde el origen hacia el destino.
-   - Si `dist[destino] == Int.MAX_VALUE`, retorna una lista vacía (destino inalcanzable).
+Siguiendo el arreglo `p` desde el `destino` hacia atrás:
+```kotlin
+fun reconstruirCamino(destino: Int): List<Int> {
+    if (dist[destino] == Int.MAX_VALUE) return emptyList()
+    val camino = mutableListOf<Int>()
+    var curr = destino
+    while (true) {
+        camino.add(curr)
+        if (p[curr] == curr || p[curr] == -1) break
+        curr = p[curr]
+    }
+    return camino.reversed()
+}
+```
+Si `dist[destino] == Int.MAX_VALUE`, no existe ruta y devuelve una lista vacía.
 
-2. **Matriz de Distancias (`matrizDistancias`)**:
-   - Ejecuta `dijkstra(i)` para cada nodo $i \in [0, V-1]$.
-   - Recolecta las filas `dist` en una matriz $V \times V$ que representa la distancia mínima directa o indirecta entre cualquier par de sedes.
+---
+
+## 6. Traza del Ejemplo desde Almacén Central (Nodo 0)
+
+Sedes: 0: Almacén Central, 1: Sede Norte, 2: Sede Sur, 3: Sede Centro, 4: Sede Este, 5: Sede Feria.
+
+| Paso | Accion / Extraido | `dist` | `p` | Contenido del Set `pq` |
+|:---:|---|---|---|---|
+| **0** | **INICIO** | `[0, ∞, ∞, ∞, ∞, ∞]` | `[0, -1, -1, -1, -1, -1]` | `{(0, Almacén)}` |
+| **1** | Extrae **(0, Almacén)** | `[0, 4, 2, ∞, ∞, ∞]` | `[0, 0, 0, -1, -1, -1]` | `{(2, Sur), (4, Norte)}` |
+| **2** | Extrae **(2, Sur)** | `[0, 3, 2, 10, ∞, 12]` | `[0, 2, 0, 2, -1, 2]` | `{(3, Norte), (10, Centro), (12, Feria)}` |
+| **3** | Extrae **(3, Norte)** | `[0, 3, 2, 8, ∞, 12]` | `[0, 2, 0, 1, -1, 2]` | `{(8, Centro), (12, Feria)}` |
+| **4** | Extrae **(8, Centro)** | `[0, 3, 2, 8, 11, 10]` | `[0, 2, 0, 1, 3, 3]` | `{(10, Feria), (11, Este)}` |
+| **5** | Extrae **(10, Feria)** | `[0, 3, 2, 8, 11, 10]` | `[0, 2, 0, 1, 3, 3]` | `{(11, Este)}` |
+| **6** | Extrae **(11, Este)** | `[0, 3, 2, 8, 11, 10]` | `[0, 2, 0, 1, 3, 3]` | `{}` |
+| **7** | **FIN** | `[0, 3, 2, 8, 11, 10]` | `[0, 2, 0, 1, 3, 3]` | `{}` |
+
+> **Observación sobre las mejoras (reemplazos en el set):**
+> 1. En el Paso 2 (al relajar la arista Sur-Norte 2-1), la distancia a Norte baja de 4 a 3: se borra (4, Norte) e inserta (3, Norte).
+> 2. En el Paso 3 (al relajar Norte-Centro 1-3), la distancia a Centro baja de 10 a 8: se borra (10, Centro) e inserta (8, Centro).
+> 3. En el Paso 4 (al relajar Centro-Feria 3-5), la distancia a Feria baja de 12 a 10: se borra (12, Feria) e inserta (10, Feria).
