@@ -67,5 +67,5 @@ fun VistaSuma(arreglo: List<Int>) {
     }
 }
 ```
-Ejemplo real funcionando: `src/main/kotlin/mercadito/animacion/DemoAnimacion.kt` (provisional, en Inicio).
+Ejemplo real funcionando: `src/main/kotlin/mercadito/inventario/VistaSegmentTree.kt` (lienzo con Canvas + drawText, panelExtra y `anchoPanelLateral`).
 Si la plantilla está dentro de un `verticalScroll`, dale una altura fija (`Modifier.height(640.dp)`).
