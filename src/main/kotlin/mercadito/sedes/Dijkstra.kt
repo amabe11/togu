@@ -65,25 +65,25 @@ data class PasoDijkstra(
  */
 val CODIGO_DIJKSTRA: List<String> = listOf(
     "fun dijkstra(origen: Int) {",                                          // 1
-    "    var nodo = origen",                                                 // 2
-    "    p[nodo] = nodo; dist[nodo] = 0",                                    // 3
-    "    val pq = sortedSetOf(compareBy({ it.first }, { it.second }))",      // 4
-    "    pq.add(Pair(0, nodo))",                                             // 5
-    "    while (pq.isNotEmpty()) {",                                         // 6
-    "        val par = pq.first()",                                          // 7
-    "        val distancia = par.first; nodo = par.second",                  // 8
-    "        pq.remove(par)",                                                // 9
-    "        for (vecino in G[nodo]) {",                                     // 10
-    "            val nodoVecino = vecino.first; val peso = vecino.second",   // 11
-    "            if (distancia + peso < dist[nodoVecino]) {",                // 12
-    "                if (dist[nodoVecino] != Int.MAX_VALUE)",                // 13
-    "                    pq.remove(Pair(dist[nodoVecino], nodoVecino))",     // 14
-    "                dist[nodoVecino] = distancia + peso; p[nodoVecino] = nodo", // 15
-    "                pq.add(Pair(dist[nodoVecino], nodoVecino))",            // 16
-    "            }",                                                         // 17
-    "        }",                                                             // 18
-    "    }",                                                                 // 19
-    "}"                                                                      // 20
+    "  var nodo = origen",                                                 // 2
+    "  p[nodo] = nodo; dist[nodo] = 0",                                    // 3
+    "  val pq = sortedSetOf(compareBy({ it.first }, { it.second }))",      // 4
+    "  pq.add(Pair(0, nodo))",                                             // 5
+    "  while (pq.isNotEmpty()) {",                                         // 6
+    "    val par = pq.first()",                                          // 7
+    "    val distancia = par.first; nodo = par.second",                  // 8
+    "    pq.remove(par)",                                                // 9
+    "    for (vecino in G[nodo]) {",                                     // 10
+    "      val nodoVecino = vecino.first; val peso = vecino.second",   // 11
+    "      if (distancia + peso < dist[nodoVecino]) {",                // 12
+    "        if (dist[nodoVecino] != Int.MAX_VALUE)",                // 13
+    "          pq.remove(Pair(dist[nodoVecino], nodoVecino))",     // 14
+    "        dist[nodoVecino] = distancia + peso; p[nodoVecino] = nodo", // 15
+    "        pq.add(Pair(dist[nodoVecino], nodoVecino))",            // 16
+    "      }",                                                         // 17
+    "    }",                                                             // 18
+    "  }",                                                                 // 19
+    "}"                                   // 20
 )
 
 /** Líneas de [CODIGO_DIJKSTRA] que resalta cada tipo de paso. */

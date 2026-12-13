@@ -76,12 +76,14 @@ fun <T : PasoAnimacion> BarraControlesAnimacion(
         Text(
             text = "Paso ${if (hayPasos) controlador.indice + 1 else 0} de $total",
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 12.dp),
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 8.dp),
         )
 
         // Velocidad: a la izquierda Lento (2000 ms), a la derecha Rápido (100 ms).
         // Por eso el valor del slider es la velocidad "invertida".
-        Text("Lento", style = MaterialTheme.typography.bodySmall)
+        // softWrap = false: en ventanas angostas los textos se partían letra por letra ("Rá/pi/do").
+        Text("Lento", style = MaterialTheme.typography.bodySmall, softWrap = false)
         Slider(
             value = (ControladorAnimacion.VELOCIDAD_MAX + ControladorAnimacion.VELOCIDAD_MIN - controlador.velocidadMs).toFloat(),
             onValueChange = {
@@ -89,9 +91,9 @@ fun <T : PasoAnimacion> BarraControlesAnimacion(
                     ControladorAnimacion.VELOCIDAD_MAX + ControladorAnimacion.VELOCIDAD_MIN - it.roundToInt()
             },
             valueRange = ControladorAnimacion.VELOCIDAD_MIN.toFloat()..ControladorAnimacion.VELOCIDAD_MAX.toFloat(),
-            modifier = Modifier.width(140.dp),
+            modifier = Modifier.width(110.dp),
         )
-        Text("Rápido", style = MaterialTheme.typography.bodySmall)
+        Text("Rápido", style = MaterialTheme.typography.bodySmall, softWrap = false)
     }
 }
 

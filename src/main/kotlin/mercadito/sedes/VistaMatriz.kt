@@ -223,7 +223,7 @@ fun VistaMatriz(
                     }
 
                     for (j in grafo.sedes.indices) {
-                        val nomCorto = abreviarNombre(grafo.sedes[j].nombre)
+                        val nomCorto = nombreCorto(grafo.sedes[j].nombre)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -408,16 +408,5 @@ private fun PanelDetalleCelda(
                 color = ColoresAnimacion.TEXTO
             )
         }
-    }
-}
-
-/**
- * Función auxiliar para abreviar nombres largos en los encabezados de columnas de la matriz.
- */
-private fun abreviarNombre(nombre: String): String {
-    return when {
-        nombre.startsWith("Almacén", ignoreCase = true) -> "Almacén"
-        nombre.startsWith("Sede", ignoreCase = true) -> nombre.removePrefix("Sede").trim()
-        else -> nombre.take(8)
     }
 }

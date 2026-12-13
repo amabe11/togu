@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import mercadito.animacion.ColoresAnimacion
@@ -505,29 +507,33 @@ fun PantallaSedes() {
                             }
                             1 -> {
                                 val res = resultadoCalculo
-                                VistaDijkstra(
-                                    grafo = g,
-                                    origenSedeId = res?.origenId,
-                                    pasos = res?.pasos ?: emptyList(),
-                                    caminoFinal = res?.caminoNodos ?: emptyList(),
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                ConAltoMinimo { modificador ->
+                                    VistaDijkstra(
+                                        grafo = g,
+                                        origenSedeId = res?.origenId,
+                                        pasos = res?.pasos ?: emptyList(),
+                                        caminoFinal = res?.caminoNodos ?: emptyList(),
+                                        modifier = modificador
+                                    )
+                                }
                             }
                             2 -> {
-                                VistaMatriz(
-                                    grafo = g,
-                                    onVerAnimacion = { origenId, destinoId ->
-                                        // La celda elegida (origen, destino) pasa a ser el cálculo actual.
-                                        val resultado = calcularRuta(g, origenId, destinoId)
-                                        if (resultado != null) {
-                                            origenSeleccionadoId = origenId
-                                            destinoSeleccionadoId = destinoId
-                                            resultadoCalculo = resultado
-                                            pestanaSeleccionada = 1
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                ConAltoMinimo { modificador ->
+                                    VistaMatriz(
+                                        grafo = g,
+                                        onVerAnimacion = { origenId, destinoId ->
+                                            // La celda elegida (origen, destino) pasa a ser el cálculo actual.
+                                            val resultado = calcularRuta(g, origenId, destinoId)
+                                            if (resultado != null) {
+                                                origenSeleccionadoId = origenId
+                                                destinoSeleccionadoId = destinoId
+                                                resultadoCalculo = resultado
+                                                pestanaSeleccionada = 1
+                                            }
+                                        },
+                                        modifier = modificador
+                                    )
+                                }
                             }
                         }
                     }
@@ -689,6 +695,26 @@ fun PantallaSedes() {
                 TextButton(onClick = { rutaAEliminar = null }) { Text("Cancelar") }
             }
         )
+    }
+}
+
+/**
+ * Da a [contenido] todo el alto disponible, pero nunca menos de [altoMinimo]; si la ventana es
+ * más baja, la pestaña se desplaza con la rueda del mouse.
+ *
+ * Sin esto, en una ventana baja la leyenda, el panel de la cola y los controles se comían el alto
+ * y el lienzo del grafo quedaba de unos 140 px, con las sedes dibujadas unas encima de otras.
+ */
+@Composable
+private fun ConAltoMinimo(
+    altoMinimo: Dp = 660.dp,
+    contenido: @Composable (Modifier) -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val alto = maxOf(maxHeight, altoMinimo)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            contenido(Modifier.fillMaxWidth().height(alto))
+        }
     }
 }
 
