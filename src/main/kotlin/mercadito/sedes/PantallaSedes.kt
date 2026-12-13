@@ -519,9 +519,28 @@ fun PantallaSedes() {
                                 )
                             }
                             2 -> {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("Matriz de distancias completas (se implementa en C7)", style = MaterialTheme.typography.bodyLarge)
-                                }
+                                VistaMatriz(
+                                    grafo = g,
+                                    onVerAnimacionDesdeSede = { sId ->
+                                        origenSeleccionadoId = sId
+                                        val idxOrig = g.indiceDe(sId)
+                                        val solver = Dijkstra(g.G, g.nombres)
+                                        val pasos = mutableListOf<PasoDijkstra>()
+                                        solver.dijkstra(idxOrig, pasos)
+                                        resultadoCalculo = ResultadoCalculo(
+                                            origenId = sId,
+                                            destinoId = destinoSeleccionadoId ?: sId,
+                                            distancias = solver.dist.toList(),
+                                            predecesores = solver.p.toList(),
+                                            caminoNodos = solver.reconstruirCamino(destinoSeleccionadoId ?: sId),
+                                            caminoAristas = emptySet(),
+                                            distanciaTotal = solver.dist[destinoSeleccionadoId ?: sId],
+                                            pasos = pasos
+                                        )
+                                        pestanaSeleccionada = 1
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                         }
                     }
