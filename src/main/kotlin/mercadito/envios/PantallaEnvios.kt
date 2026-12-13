@@ -264,11 +264,11 @@ fun PantallaEnvios() {
             // Leyenda concisa para que título y leyenda quepan en una sola fila sin envolverse verticalmente.
             val leyenda = listOf(
                 ItemLeyenda(ColoresAnimacion.ACTUAL, "izq"),
-                ItemLeyenda(ColoresAnimacion.ACEPTADO, "der"),
+                ItemLeyenda(ColoresAnimacion.CAMINO, "der"),
                 ItemLeyenda(ColoresAnimacion.PARCIAL, "mid"),
                 ItemLeyenda(ColoresAnimacion.INACTIVO, "Descartada"),
                 ItemLeyenda(ColoresAnimacion.DESCARTADO, "No entra"),
-                ItemLeyenda(ColoresAnimacion.ACEPTADO, "En límite")
+                ItemLeyenda(ColoresAnimacion.ACEPTADO, "Entra")
             )
 
             PlantillaVisualizacion(
@@ -279,6 +279,7 @@ fun PantallaEnvios() {
                 modifier = Modifier
                     .weight(if (mostrarPanelGestion) 0.66f else 1f)
                     .fillMaxHeight(),
+                anchoPanelLateral = 300.dp,
                 panelExtra = { paso -> PanelIteraciones(paso, pesos, dias) },
             ) { paso ->
                 VistaBusquedaBinaria(paso = paso, pesos = pesos, dias = dias)

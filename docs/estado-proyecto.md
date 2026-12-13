@@ -1,25 +1,23 @@
 # Estado del proyecto (para continuar con otro asistente)
 
-Última actualización: 13/12/2026. Lee primero `AGENTS.md` (reglas del equipo) y luego este archivo.
+Última actualización: 13/12/2026 (después del pulido final). Lee primero `AGENTS.md` (reglas del equipo) y luego este archivo.
 
 ## Quién soy
 Soy **A**, líder técnico: hago la base, el framework de animación, Inventario (Segment Tree) y la integración. B hace Envíos (búsqueda binaria) y C hace Sedes (Dijkstra).
 
 ## Estado actual
-- `main` al día; PRs #1–#9 fusionados. Build en verde y **71 tests, 0 fallos**.
-- Prompts ejecutados: A1–A6 (todos los míos), X1 (revisé el PR de C).
-- C7 (matriz de distancias) ya está en `main` (PR #7).
-- PR #8: corregí los errores de Sedes que cerraban la app y la animación de Dijkstra (camino final, colores, líneas de código).
-- PR #9: corregí la superposición del grafo en la animación (alto mínimo con desplazamiento, márgenes adaptativos).
-- Ejecutable de respaldo: `.\gradlew.bat createDistributable` → `build/compose/binaries/main/app/Mercadito/Mercadito.exe` (hay que copiar toda la carpeta `Mercadito/`). **Hay que regenerarlo**: `main` cambió desde la última vez.
+- `main` al día; PRs #1–#11 fusionados (más `feature/pulido-final`). Build **sin avisos** y **73 tests, 0 fallos**.
+- Prompts ejecutados: todos los de A (A1–A6), B (B1–B7) y C (C1–C7), más X1 (revisión del PR de C).
+- PR #8 y #9: correcciones de Sedes (errores que cerraban la app, animación de Dijkstra, superposición del grafo).
+- PR #11 (B): README final, guion de exposición, diapositivas y capturas.
+- `feature/pulido-final`: nombres reales en la app, la portada y el guion; ajustes visuales y aviso del compilador de Envíos; línea del paquete que no cabe visible en el código de Envíos.
+- Ejecutable de respaldo: `.\gradlew.bat createDistributable` → `build/compose/binaries/main/app/Mercadito/Mercadito.exe` (hay que copiar toda la carpeta `Mercadito/`). Regenerarlo después de fusionar `feature/pulido-final`.
 
 ## Pendientes (detalle en `docs/reporte-integracion.md`, sección 3)
-- **A:** poner los nombres reales de los integrantes en `app/PantallaInicio.kt` (`SeccionIntegrantes`, hoy dice "Integrante A/B/C").
-- **A:** regenerar el ejecutable y probarlo en otra PC sin JDK.
-- **A:** prueba visual de Sedes con `.\gradlew.bat run` después de los PR #8 y #9.
-- **B:** letras de 10–12 sp en `envios/VistaBusquedaBinaria.kt` y `PanelIteraciones.kt` (subir a 13 sp), leyenda con ACEPTADO repetido, título, `anchoPanelLateral = 300.dp`, aviso del compilador en `PanelIteraciones.kt:263`, README final y guion (B7).
-- **C:** hacer pull de `main` antes de seguir en `feature/sedes` (los PR #8 y #9 cambiaron sus archivos).
-- **Todos:** `docs/plan-pruebas.md` completo y simulacro de defensa (`docs/prompts/X4-simulacro-defensa.md`).
+- **Todos:** ejecutar los 23 casos de `docs/plan-pruebas.md` con `.\gradlew.bat run` y marcar la columna OK.
+- **A:** regenerar el ejecutable, probarlo en otra PC sin JDK y guardar una copia en USB o en la nube.
+- **B y C:** hacer pull de `main` y repasar los cambios que A hizo en sus módulos.
+- **Todos:** simulacro de defensa (`docs/prompts/X4-simulacro-defensa.md`).
 
 ## Simulacro de defensa (X4) en curso
 Módulo: Inventario / Segment Tree. Pregunta 1 respondida (puntaje 0,5/1: faltó decir qué rango cubre cada hijo y justificar 4n). Seguir con la **pregunta 2**: los dos casos base de `consulta` y por qué el neutro es 0 en la suma e `Int.MAX_VALUE` en el mínimo.

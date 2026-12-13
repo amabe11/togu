@@ -6,8 +6,8 @@ Rama: `feature/integracion` (basada en `main` con los PR #1–#5). Fecha: 12/12/
 
 | Verificación | Resultado |
 |---|---|
-| `.\gradlew.bat build` | ✅ BUILD SUCCESSFUL (1 aviso del compilador, ver B) |
-| `.\gradlew.bat test` | ✅ 71 tests, 0 fallos (después de las correcciones de Sedes) |
+| `.\gradlew.bat build` | ✅ BUILD SUCCESSFUL, sin avisos del compilador |
+| `.\gradlew.bat test` | ✅ 73 tests, 0 fallos |
 | `.\gradlew.bat createDistributable` | ✅ después de corregir `build.gradle.kts` (ver A) |
 | `modules("java.sql")` en `build.gradle.kts` | ✅ presente, y `java.sql` aparece en `runtime/release` del paquete |
 
@@ -20,7 +20,7 @@ Tests por clase:
 | inventario.SegmentTreeTest | 9 | 0 |
 | inventario.InventarioRepositorioTest | 9 | 0 |
 | inventario.EstadoInventarioTest | 7 | 0 |
-| envios.CapacidadMinimaTest | 10 | 0 |
+| envios.CapacidadMinimaTest | 12 | 0 |
 | envios.EnviosRepositorioTest | 7 | 0 |
 | sedes.DijkstraTest | 11 | 0 |
 | sedes.SedesRepositorioTest | 7 | 0 |
@@ -35,22 +35,25 @@ Tests por clase:
 | `build.gradle.kts` | `createDistributable` fallaba con "'jpackage.exe' is missing": Compose empaquetaba con el `JAVA_HOME` (el JBR de Android Studio, que no trae jpackage). Ahora `javaHome` apunta al JDK 21 del toolchain (foojay). | Corregido |
 | `animacion/DemoAnimacion.kt` | Demo provisional del framework. | Eliminada |
 | `app/PantallaInicio.kt` | Pantalla final: título, 3 tarjetas con botón "Ir a …" y complejidades finales, "Restaurar datos de ejemplo" e "Integrantes". | Hecho |
-| `app/PantallaInicio.kt` (`SeccionIntegrantes`) | Muestra "Integrante A/B/C": faltan los nombres reales. | Pendiente |
+| `app/PantallaInicio.kt` (`SeccionIntegrantes`) | Muestra los nombres reales (Alvin Alejo, Diego Machicao, Paolo Elias), igual que el README. | Corregido |
 | `docs/framework-animacion.md` | Apuntaba a la demo; ahora apunta a `inventario/VistaSegmentTree.kt`. | Corregido |
 | `build.gradle.kts` | Avisos de deprecación de `compose.desktop.currentOs`, `compose.material3` y `compose.materialIconsExtended` (Compose 1.13). No rompen nada. | Aceptado |
 | `inventario/` | Sin fallos. Falta la prueba manual INV-01..07 de `docs/plan-pruebas.md`. | Pendiente |
 
 ### B (envíos)
-| Archivo | Descripción |
-|---|---|
-| `envios/PanelIteraciones.kt:263` | Aviso "Condition is always 'true'": en `enEvaluacion && paso != null`, `paso` ya no puede ser null ahí. Quitar la parte redundante. |
-| `envios/PantallaEnvios.kt:265-272` | La leyenda usa `ACEPTADO` dos veces ("der" y "En límite"), así que dos cosas distintas se ven del mismo verde. Usar un color distinto para `der` (por ejemplo `CAMINO`) o fusionar los ítems. |
-| `envios/VistaBusquedaBinaria.kt` (líneas 157, 162, 176, 191, 206, 283, 300, 359, 366) | Textos del lienzo de 10–12 sp: se leen mal en el proyector. Subir a 13 sp como mínimo (o escalar según el espacio). |
-| `envios/PanelIteraciones.kt` (líneas 373, 382, 392, 402, 421, 477) | Mismo problema: etiquetas del gráfico en 10 sp. |
-| `envios/PantallaEnvios.kt:274` | `PlantillaVisualizacion` usa el panel lateral por defecto (380 dp) en una columna del 66 %: a 1280×800 el lienzo queda en unos 330 dp. Pasar `anchoPanelLateral = 300.dp`. El botón para ocultar el panel izquierdo ayuda. |
-| `envios/PantallaEnvios.kt:188-193` | El título "Gestión de Envíos" va en color primario, y el de Inventario en color de texto normal. Unificar: `headlineSmall`, negrita, `onSurface`, sin icono, o con icono en todos. |
-| `envios/PantallaEnvios.kt` (secciones) | Mezcla `ElevatedCard` y `OutlinedCard`; Inventario usa `Card`. Conviene un solo estilo de tarjeta por pantalla. |
-| `README.md` | Los comandos (`.\gradlew.bat run` y `.\gradlew.bat test`) y la ruta de la BD (`~/.mercadito/mercadito.db`) son correctos. Falta el contenido de B7 (guion y diapositivas). |
+Las correcciones de abajo las hizo A en `feature/pulido-final` (13/12), después del PR #11 de B (README, guion, diapositivas y capturas).
+
+| Archivo | Descripción | Estado |
+|---|---|---|
+| `envios/PanelIteraciones.kt:263` | Aviso "Condition is always 'true'" (`paso != null` sobraba). | Corregido: el build ya no tiene avisos |
+| `envios/PantallaEnvios.kt`, `VistaBusquedaBinaria.kt` | La leyenda usaba `ACEPTADO` para "der" y para los paquetes que entran. Ahora `der` (marcador, etiqueta y leyenda) va en `CAMINO`: termina siendo la respuesta, que el gráfico ya marca en morado. "En límite" pasó a "Entra". | Corregido |
+| `envios/VistaBusquedaBinaria.kt`, `PanelIteraciones.kt` | Textos del lienzo y del gráfico de 10–12 sp. Ahora 13 sp; el gráfico ganó alto y márgenes para que quepan. | Corregido |
+| `envios/PantallaEnvios.kt` | Panel lateral por defecto (380 dp) → `anchoPanelLateral = 300.dp`, como Inventario y Sedes. | Corregido |
+| `envios/CapacidadMinima.kt` | `if (pesos.any { it > capacidad }) return false` no aparecía en el código del panel ni en el .cpp. Ahora se muestra (línea 2), está comentado por qué hace falta (un paquete no se parte; desde `resolver()` nunca se cumple) y registra su paso. Los números de línea pasaron a constantes `L_*`. | Corregido |
+| `envios/CapacidadMinima.kt` | `diasNecesarios`/`asignacionDias` (tabla y gráfico) se calculaban siempre. Ahora solo con `pasos`, y está comentado que la decisión sale solo de `factibilidad(mid)`. | Corregido |
+| `test/envios/` | Tests nuevos: paquete más pesado que la capacidad y líneas de código de cada paso. | Hecho |
+| `README.md`, `docs/guion-exposicion.md`, `docs/diapositivas.md` | B7 completo (PR #11). Se agregaron los nombres en la portada y el guion, y el conteo de tests (73). | Hecho |
+| `envios/PantallaEnvios.kt` (secciones) | Mezcla `ElevatedCard` y `OutlinedCard`; Inventario usa `Card`. Detalle menor. | Aceptado |
 
 ### C (sedes)
 C7 llegó en el PR #7. Las correcciones de abajo las hizo A en `feature/correcciones-sedes` (13/12), comparando el código con los prompts C1 y C4–C7.
@@ -75,14 +78,15 @@ C7 llegó en el PR #7. Las correcciones de abajo las hizo A en `feature/correcci
 
 ## 3. Checklist para la v1.0
 - [x] **C:** implementar C7 (`sedes/VistaMatriz.kt`) y conectarlo en la pestaña "Matriz" (PR #7).
-- [ ] **B:** aplicar los ajustes visuales de arriba (fuentes ≥ 13 sp, leyenda de Envíos, título, `anchoPanelLateral = 300.dp`). Los de C ya están hechos.
+- [x] Ajustes visuales de Envíos (fuentes ≥ 13 sp, leyenda, `anchoPanelLateral = 300.dp`), hechos por A en `feature/pulido-final`.
 - [x] Quitar el espacio en `README.md:1` (venía del PR #4).
 - [x] **A:** corregir los errores de Sedes que cerraban la app y la animación de Dijkstra (`feature/correcciones-sedes`).
 - [ ] **C:** hacer pull de `main` antes de seguir en `feature/sedes`, y repasar las correcciones para la defensa.
+- [ ] **B:** hacer pull de `main` y repasar los cambios de `CapacidadMinima.kt` (línea 2 del código mostrado y por qué `diasNecesarios` es solo para la tabla) para la defensa.
 - [x] **A:** borrar `gradle/gradle-daemon-jvm.properties`, que agregó el PR #4 (hecho en `feature/integracion`).
-- [ ] **B:** dejar el build sin avisos del compilador (`PanelIteraciones.kt:263`). El de `PantallaSedes.kt` ya está corregido.
-- [ ] **A:** poner los nombres reales de los integrantes en `PantallaInicio.kt` (`SeccionIntegrantes`).
-- [ ] **B:** README final, guion y diapositivas (B7). Usar los nombres reales en la tabla de integrantes.
+- [x] Build sin avisos del compilador.
+- [x] **A:** poner los nombres reales de los integrantes en `PantallaInicio.kt` y en la portada de las diapositivas.
+- [x] **B:** README final, guion y diapositivas (B7, PR #11).
 - [ ] **Todos:** ejecutar `docs/plan-pruebas.md` completo (INV, ENV, SED) con `.\gradlew.bat run`, empezando con "Restaurar datos de ejemplo", y marcar cada caso.
 - [ ] **A:** probar `Mercadito.exe` en otra PC sin JDK. Copiar la carpeta `Mercadito/` completa y verificar que se crea `~/.mercadito/mercadito.db`.
 - [ ] **A:** volver a generar `createDistributable` después de los últimos merges y guardar una copia en USB o en la nube.

@@ -158,4 +158,35 @@ class CapacidadMinimaTest {
             )
         }
     }
+
+    @Test
+    fun factibilidadConPaqueteMasPesadoQueLaCapacidad() {
+        val cap = CapacidadMinima(listOf(10, 50, 20), 3)
+        val pasos = mutableListOf<PasoBusqueda>()
+
+        // Un paquete de 50 kg no entra en un camión de 40 kg aunque sobren días.
+        assertEquals(false, cap.factibilidad(40, pasos))
+        assertEquals(1, pasos.size)
+        assertEquals(L_PAQUETE_NO_CABE, pasos.single().lineaCodigo)
+        assertEquals(false, pasos.single().factible)
+    }
+
+    @Test
+    fun cadaPasoResaltaLaLineaQueCorresponde() {
+        val pasos = mutableListOf<PasoBusqueda>()
+        CapacidadMinima((1..10).map { it * 10 }, 5).resolver(pasos)
+
+        fun linea(paso: PasoBusqueda) = CODIGO_BUSQUEDA[paso.lineaCodigo - 1]
+        assertTrue("while (izq < der)" in linea(pasos.first()))
+        assertTrue("return izq" in linea(pasos.last()))
+        for (paso in pasos) {
+            assertTrue(linea(paso).isNotBlank(), "El paso '${paso.descripcion}' resalta una línea vacía")
+            if (paso.esHito && paso.factible == true && paso.respuesta == null) {
+                assertTrue("der = mid" in linea(paso))
+            }
+            if (paso.esHito && paso.factible == false) {
+                assertTrue("izq = mid + 1" in linea(paso))
+            }
+        }
+    }
 }

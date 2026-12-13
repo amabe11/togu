@@ -21,7 +21,7 @@ Este guion está pensado como guía de apoyo en viñetas (no para leer ni memori
 
 ---
 
-## 1. Introducción (1 min — Integrante A)
+## 1. Introducción (1 min — Integrante A, Alvin Alejo)
 
 **Qué explicar:**
 - Contexto: un mercadito real tiene tres necesidades operativas diarias: controlar stock por sectores de estantes, calcular qué camión necesita para despachar pedidos y encontrar rutas cortas entre sus sedes.
@@ -33,7 +33,7 @@ Este guion está pensado como guía de apoyo en viñetas (no para leer ni memori
 
 ---
 
-## 2. Inventario / Segment Tree (4 min — Integrante A)
+## 2. Inventario / Segment Tree (4 min — Integrante A, Alvin Alejo)
 
 **Qué explicar:**
 - **El problema:** tenemos `n = 8` estantes con sus stocks (`[25, 40, 12, 30, 8, 50, 15, 22]`) y queremos consultar suma o mínimo en cualquier rango `[a, b]` y actualizar stock cuando hay ventas o reposiciones.
@@ -53,7 +53,7 @@ Este guion está pensado como guía de apoyo en viñetas (no para leer ni memori
 
 ---
 
-## 3. Envíos / Búsqueda Binaria sobre la Respuesta (4 min — Integrante B)
+## 3. Envíos / Búsqueda Binaria sobre la Respuesta (4 min — Integrante B, Diego Machicao)
 
 **Qué explicar:**
 - **El problema:** despachar `N = 10` paquetes (`10, 20, ..., 100` kg) en **orden estricto de cola** y en máximo **`D = 5` días**. No se puede partir un paquete ni reordenarlos (reordenar cambia la agrupación diaria).
@@ -73,7 +73,7 @@ Este guion está pensado como guía de apoyo en viñetas (no para leer ni memori
 
 ---
 
-## 4. Sedes / Dijkstra (4 min — Integrante C)
+## 4. Sedes / Dijkstra (4 min — Integrante C, Paolo Elias)
 
 **Qué explicar:**
 - **El problema:** red de **6 sedes** y **9 rutas** bidireccionales con distancias en km. Queremos la ruta más corta entre dos sedes y la matriz completa de distancias.
@@ -92,7 +92,7 @@ Este guion está pensado como guía de apoyo en viñetas (no para leer ni memori
 
 ---
 
-## 5. Arquitectura y cierre (2 min — Integrante B)
+## 5. Arquitectura y cierre (2 min — Integrante B, Diego Machicao)
 
 **Qué explicar:**
 - **Arquitectura en capas limpias:**
@@ -100,6 +100,6 @@ Este guion está pensado como guía de apoyo en viñetas (no para leer ni memori
   - *Persistencia SQLite* (`BaseDeDatos` + repositorios con `PreparedStatement` y transacciones): los cambios en estantes, paquetes o rutas persisten entre sesiones.
   - *Framework de animación reutilizable* (`mercadito.animacion`): `PasoAnimacion`, `ControladorAnimacion` y `PlantillaVisualizacion` garantizan consistencia visual en los 3 módulos.
 - **Calidad y pruebas:**
-  - **71 tests automatizados** (contra fuerza bruta en 300 arreglos para Segment Tree y 500 instancias para Envíos; contra Floyd-Warshall en 200 grafos aleatorios para Dijkstra; más tests de repositorios SQLite y del controlador).
+  - **73 tests automatizados** (contra fuerza bruta en 300 arreglos para Segment Tree y 500 instancias para Envíos; contra Floyd-Warshall en 200 grafos aleatorios para Dijkstra; más tests de repositorios SQLite y del controlador).
   - Plan de pruebas manuales cruzadas (`INV`, `ENV`, `SED`, `GEN`).
 - **Cierre:** el sistema demuestra cómo estructuras y algoritmos clásicos de Algorítmica II resuelven problemas reales de negocio de forma eficiente, verificable y visual. Abrir turno de preguntas.

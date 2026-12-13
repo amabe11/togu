@@ -44,34 +44,47 @@ data class PasoBusqueda(
 
 /**
  * Código Kotlin de referencia que se muestra en el panel de animación.
- * El índice de cada línea (1-based) se corresponde con [PasoBusqueda.lineaCodigo].
+ * El índice de cada línea (1-based) se corresponde con [PasoBusqueda.lineaCodigo]; los pasos usan
+ * las constantes L_* de abajo para que código y pasos no se desfasen si se edita una línea.
  */
 val CODIGO_BUSQUEDA: List<String> = listOf(
     "fun factibilidad(capacidad: Int): Boolean {",           // 1
-    "    var diasUsados = 1",                               // 2
-    "    var carga = 0",                                    // 3
-    "    for (peso in pesos) {",                            // 4
-    "        if (carga + peso > capacidad) {",              // 5
-    "            diasUsados++",                             // 6
-    "            carga = 0",                                // 7
-    "            if (diasUsados > dias) return false",      // 8
-    "        }",                                            // 9
-    "        carga += peso",                                // 10
-    "    }",                                                // 11
-    "    return diasUsados <= dias",                        // 12
-    "}",                                                    // 13
-    "",                                                     // 14
-    "fun obtenerRespuesta(A: Int, B: Int): Int {",           // 15
-    "    var izq = A",                                      // 16
-    "    var der = B",                                      // 17
-    "    while (izq < der) {",                              // 18
-    "        val mid = (izq + der) / 2",                    // 19
-    "        if (factibilidad(mid)) der = mid",             // 20
-    "        else izq = mid + 1",                           // 21
-    "    }",                                                // 22
-    "    return izq",                                       // 23
-    "}"                                                     // 24
+    "    if (pesos.any { it > capacidad }) return false",    // 2
+    "    var diasUsados = 1",                               // 3
+    "    var carga = 0",                                    // 4
+    "    for (peso in pesos) {",                            // 5
+    "        if (carga + peso > capacidad) {",              // 6
+    "            diasUsados++",                             // 7
+    "            carga = 0",                                // 8
+    "            if (diasUsados > dias) return false",      // 9
+    "        }",                                            // 10
+    "        carga += peso",                                // 11
+    "    }",                                                // 12
+    "    return diasUsados <= dias",                        // 13
+    "}",                                                    // 14
+    "",                                                     // 15
+    "fun obtenerRespuesta(A: Int, B: Int): Int {",           // 16
+    "    var izq = A",                                      // 17
+    "    var der = B",                                      // 18
+    "    while (izq < der) {",                              // 19
+    "        val mid = (izq + der) / 2",                    // 20
+    "        if (factibilidad(mid)) der = mid",             // 21
+    "        else izq = mid + 1",                           // 22
+    "    }",                                                // 23
+    "    return izq",                                       // 24
+    "}"                                                     // 25
 )
+
+/** Líneas de [CODIGO_BUSQUEDA] que resalta cada paso. */
+internal const val L_PAQUETE_NO_CABE = 2
+internal const val L_NUEVO_DIA = 7
+internal const val L_EXCEDE_DIAS = 9
+internal const val L_CARGAR = 11
+internal const val L_WHILE = 19
+internal const val L_MID = 20
+internal const val L_FACTIBLE = 21
+internal const val L_NO_FACTIBLE = 22
+internal const val L_RESPUESTA = 24
 
 /*
  * EXPLICACIÓN DE MONOTONICIDAD:
@@ -115,7 +128,28 @@ class CapacidadMinima(val pesos: List<Int>, val dias: Int) {
         der: Int = 0,
         iteraciones: List<IteracionBusqueda> = emptyList()
     ): Boolean {
-        if (pesos.any { it > capacidad }) return false
+        // Un paquete no se puede partir: si pesa más que la capacidad, ningún reparto sirve.
+        // En el .cpp de las ánforas no hace falta, porque una población sí se reparte en varias
+        // ánforas. Desde resolver() nunca se cumple (A = máx(pesos), así que mid >= máx), pero
+        // deja a factibilidad correcta por sí sola (por ejemplo, en los tests).
+        if (pesos.any { it > capacidad }) {
+            pasos?.add(
+                PasoBusqueda(
+                    izq = izq,
+                    der = der,
+                    mid = capacidad,
+                    asignacion = List(pesos.size) { 0 },
+                    diasUsados = null,
+                    factible = false,
+                    iteraciones = iteraciones,
+                    respuesta = null,
+                    descripcion = "Hay un paquete de mas de $capacidad kg: no entra en ningun dia",
+                    lineaCodigo = L_PAQUETE_NO_CABE,
+                    esHito = false
+                )
+            )
+            return false
+        }
 
         var diasUsados = 1
         var carga = 0
@@ -145,7 +179,7 @@ class CapacidadMinima(val pesos: List<Int>, val dias: Int) {
                                 iteraciones = iteraciones,
                                 respuesta = null,
                                 descripcion = "Paquete ${i + 1} ($peso kg) requiere dia $diasUsados > $dias permitidos -> capacidad $capacidad kg insuficiente",
-                                lineaCodigo = 8,
+                                lineaCodigo = L_EXCEDE_DIAS,
                                 esHito = false
                             )
                         )
@@ -174,7 +208,7 @@ class CapacidadMinima(val pesos: List<Int>, val dias: Int) {
                         iteraciones = iteraciones,
                         respuesta = null,
                         descripcion = desc,
-                        lineaCodigo = if (cambioDia) 6 else 10,
+                        lineaCodigo = if (cambioDia) L_NUEVO_DIA else L_CARGAR,
                         esHito = false
                     )
                 )
@@ -243,7 +277,7 @@ class CapacidadMinima(val pesos: List<Int>, val dias: Int) {
                 iteraciones = emptyList(),
                 respuesta = null,
                 descripcion = "Universo de soluciones [$izq, $der]",
-                lineaCodigo = 18,
+                lineaCodigo = L_WHILE,
                 esHito = true
             )
         )
@@ -262,15 +296,20 @@ class CapacidadMinima(val pesos: List<Int>, val dias: Int) {
                     iteraciones = historialIteraciones.toList(),
                     respuesta = null,
                     descripcion = "mid = ($izq + $der) / 2 = $mid",
-                    lineaCodigo = 19,
+                    lineaCodigo = L_MID,
                     esHito = false
                 )
             )
 
             val esFactible = factibilidad(mid, pasos, izq, der, historialIteraciones.toList())
-            val diasUsadosTotales = diasNecesarios(mid)
-            val iteracion = IteracionBusqueda(izq, der, mid, diasUsadosTotales, esFactible)
-            historialIteraciones.add(iteracion)
+
+            // La decisión sale SOLO de factibilidad(mid), igual que en el .cpp. Para la tabla y el
+            // gráfico se guarda además cuántos días necesitaría mid sin la poda (factibilidad se
+            // detiene apenas pasa de D). Es información complementaria: se calcula solo si hay
+            // animación, así que sin pasos el algoritmo es exactamente el de la clase.
+            if (pasos != null) {
+                historialIteraciones.add(IteracionBusqueda(izq, der, mid, diasNecesarios(mid), esFactible))
+            }
 
             if (esFactible) {
                 der = mid
@@ -280,12 +319,12 @@ class CapacidadMinima(val pesos: List<Int>, val dias: Int) {
                         der = der,
                         mid = mid,
                         asignacion = asignacionDias(mid),
-                        diasUsados = diasUsadosTotales,
+                        diasUsados = historialIteraciones.last().diasNecesarios,
                         factible = true,
                         iteraciones = historialIteraciones.toList(),
                         respuesta = null,
-                        descripcion = "✔ $mid es factible ($diasUsadosTotales dias <= $dias) -> der = mid",
-                        lineaCodigo = 20,
+                        descripcion = "✔ $mid es factible (${historialIteraciones.last().diasNecesarios} dias <= $dias) -> der = mid",
+                        lineaCodigo = L_FACTIBLE,
                         esHito = true
                     )
                 )
@@ -297,12 +336,12 @@ class CapacidadMinima(val pesos: List<Int>, val dias: Int) {
                         der = der,
                         mid = mid,
                         asignacion = asignacionDias(mid),
-                        diasUsados = diasUsadosTotales,
+                        diasUsados = historialIteraciones.last().diasNecesarios,
                         factible = false,
                         iteraciones = historialIteraciones.toList(),
                         respuesta = null,
-                        descripcion = "✘ $mid no es factible ($diasUsadosTotales dias > $dias) -> izq = mid + 1",
-                        lineaCodigo = 21,
+                        descripcion = "✘ $mid no es factible (${historialIteraciones.last().diasNecesarios} dias > $dias) -> izq = mid + 1",
+                        lineaCodigo = L_NO_FACTIBLE,
                         esHito = true
                     )
                 )
@@ -320,7 +359,7 @@ class CapacidadMinima(val pesos: List<Int>, val dias: Int) {
                 iteraciones = historialIteraciones.toList(),
                 respuesta = izq,
                 descripcion = "izq == der == $izq -> capacidad minima = $izq kg",
-                lineaCodigo = 23,
+                lineaCodigo = L_RESPUESTA,
                 esHito = true
             )
         )
