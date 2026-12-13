@@ -508,9 +508,15 @@ fun PantallaSedes() {
                                 )
                             }
                             1 -> {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("Animación del algoritmo (se implementa en C6)", style = MaterialTheme.typography.bodyLarge)
-                                }
+                                val res = resultadoCalculo
+                                val pasos = res?.pasos ?: emptyList()
+                                val origId = res?.origenId ?: g.sedes.firstOrNull()?.id
+                                VistaDijkstra(
+                                    grafo = g,
+                                    origenSedeId = origId,
+                                    pasos = pasos,
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                             2 -> {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
