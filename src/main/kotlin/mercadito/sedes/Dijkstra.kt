@@ -9,7 +9,7 @@ enum class TipoPasoDijkstra {
     /** Inicio del algoritmo con la inicialización del nodo origen. */
     INICIO,
 
-    /** Extracción del nodo con menor distancia tentación del set (hito de la animación). */
+    /** Extracción del nodo con menor distancia tentativa del set (hito de la animación). */
     EXTRAER,
 
     /** Evaluación y relajación de una arista incidente al nodo actual. */
@@ -35,7 +35,8 @@ enum class TipoPasoDijkstra {
  * @property mejora Indica si la arista examinada logró reducir la distancia al vecino.
  * @property parBorrado Par viejo (distanciaVieja, nodo) eliminado del set en una actualización (null si no existía).
  * @property extraidos Conjunto de nodos cuya distancia mínima final ya fue confirmada.
- * @property camino Lista de nodos que forman el camino desde el origen hasta el nodo actual.
+ * @property camino Camino desde el origen hasta el nodo recién extraído (solo en pasos EXTRAER).
+ *   dijkstra() no conoce el destino: el camino final lo pinta la vista con reconstruirCamino.
  * @property descripcion Explicación textual en español detallando la acción ejecutada.
  * @property lineaCodigo Número de línea del pseudocódigo a resaltar en la UI.
  * @property esHito Indica si este paso representa un momento clave (ej. extracción de nodo o fin).
@@ -58,27 +59,39 @@ data class PasoDijkstra(
 ) : PasoAnimacion
 
 /**
- * Código Kotlin formal de Dijkstra para mostrar resaltado en el panel de animación.
+ * Código de [Dijkstra.dijkstra] tal como se muestra en el panel de la animación (sin el parámetro
+ * pasos). Cada paso guarda en `lineaCodigo` la línea (desde 1) que se acaba de ejecutar, usando
+ * las constantes L_* de abajo para que código y pasos no se desfasen si se edita una línea.
  */
 val CODIGO_DIJKSTRA: List<String> = listOf(
-    "p[nodo] = nodo; dist[nodo] = 0",                                  // 1
-    "val pq = sortedSetOf(compareBy({ it.first }, { it.second }))",     // 2
-    "pq.add(Pair(0, nodo))",                                            // 3
-    "while (pq.isNotEmpty()) {",                                         // 4
-    "    val par = pq.first()",                                         // 5
-    "    val distancia = par.first; nodo = par.second",                 // 6
-    "    pq.remove(par)",                                               // 7
-    "    for (vecino in G[nodo]) {",                                    // 8
-    "        val nodoVecino = vecino.first; val peso = vecino.second", // 9
-    "        if (distancia + peso < dist[nodoVecino]) {",               // 10
-    "            if (dist[nodoVecino] != Int.MAX_VALUE)",               // 11
-    "                pq.remove(Pair(dist[nodoVecino], nodoVecino))",   // 12
-    "            dist[nodoVecino] = distancia + peso; p[nodoVecino] = nodo", // 13
-    "            pq.add(Pair(dist[nodoVecino], nodoVecino))",          // 14
-    "        }",                                                        // 15
-    "    }",                                                            // 16
-    "}"                                                                 // 17
+    "fun dijkstra(origen: Int) {",                                          // 1
+    "    var nodo = origen",                                                 // 2
+    "    p[nodo] = nodo; dist[nodo] = 0",                                    // 3
+    "    val pq = sortedSetOf(compareBy({ it.first }, { it.second }))",      // 4
+    "    pq.add(Pair(0, nodo))",                                             // 5
+    "    while (pq.isNotEmpty()) {",                                         // 6
+    "        val par = pq.first()",                                          // 7
+    "        val distancia = par.first; nodo = par.second",                  // 8
+    "        pq.remove(par)",                                                // 9
+    "        for (vecino in G[nodo]) {",                                     // 10
+    "            val nodoVecino = vecino.first; val peso = vecino.second",   // 11
+    "            if (distancia + peso < dist[nodoVecino]) {",                // 12
+    "                if (dist[nodoVecino] != Int.MAX_VALUE)",                // 13
+    "                    pq.remove(Pair(dist[nodoVecino], nodoVecino))",     // 14
+    "                dist[nodoVecino] = distancia + peso; p[nodoVecino] = nodo", // 15
+    "                pq.add(Pair(dist[nodoVecino], nodoVecino))",            // 16
+    "            }",                                                         // 17
+    "        }",                                                             // 18
+    "    }",                                                                 // 19
+    "}"                                                                      // 20
 )
+
+/** Líneas de [CODIGO_DIJKSTRA] que resalta cada tipo de paso. */
+internal const val L_INSERTAR_ORIGEN = 5
+internal const val L_EXTRAER = 9
+internal const val L_COMPARAR = 12
+internal const val L_INSERTAR_NUEVO = 16
+internal const val L_FIN = 20
 
 /**
  * Implementación fiel del algoritmo de Dijkstra basada en el código de clase (Clase08-Dijkstra.cpp).
@@ -100,7 +113,7 @@ class Dijkstra(
     val dist: MutableList<Int> = MutableList(G.size) { Int.MAX_VALUE }
 
     /**
-     * Ejecucción del algoritmo de Dijkstra desde un nodo [origen].
+     * Ejecución del algoritmo de Dijkstra desde un nodo [origen].
      *
      * Si se provee la lista [pasos], registra en ella una secuencia inmutable de [PasoDijkstra]
      * para reproducir la animación en la UI sin alterar el resultado del algoritmo.
@@ -140,7 +153,7 @@ class Dijkstra(
                 extraidos = extraidos.toSet(),
                 camino = emptyList(),
                 descripcion = "dist[${nombres[origen]}] = 0; se inserta (0, ${nombres[origen]}) en el set",
-                lineaCodigo = 1,
+                lineaCodigo = L_INSERTAR_ORIGEN,
                 esHito = false
             )
         )
@@ -167,7 +180,7 @@ class Dijkstra(
                     extraidos = extraidos.toSet(),
                     camino = reconstruirCamino(nodo),
                     descripcion = "Se extrae ($distancia, ${nombres[nodo]}): es el menor del set",
-                    lineaCodigo = 5,
+                    lineaCodigo = L_EXTRAER,
                     esHito = true
                 )
             )
@@ -200,7 +213,7 @@ class Dijkstra(
                         } else {
                             "$distancia + $peso = $nuevaDist ≥ $dActual → no mejora"
                         },
-                        lineaCodigo = 10,
+                        lineaCodigo = L_COMPARAR,
                         esHito = false
                     )
                 )
@@ -235,7 +248,7 @@ class Dijkstra(
                             } else {
                                 "Se inserta (${parNuevo.first}, ${nombres[nodoVecino]}) en el set"
                             },
-                            lineaCodigo = 13,
+                            lineaCodigo = L_INSERTAR_NUEVO,
                             esHito = false
                         )
                     )
@@ -258,7 +271,7 @@ class Dijkstra(
                 extraidos = extraidos.toSet(),
                 camino = emptyList(),
                 descripcion = "Dijkstra finalizado. Todas las distancias mínimas han sido calculadas.",
-                lineaCodigo = 17,
+                lineaCodigo = L_FIN,
                 esHito = true
             )
         )
@@ -276,11 +289,11 @@ class Dijkstra(
     fun reconstruirCamino(destino: Int): List<Int> {
         if (dist[destino] == Int.MAX_VALUE) return emptyList()
         val camino = mutableListOf<Int>()
-        var curr = destino
+        var actual = destino
         while (true) {
-            camino.add(curr)
-            if (p[curr] == curr || p[curr] == -1) break
-            curr = p[curr]
+            camino.add(actual)
+            if (p[actual] == actual || p[actual] == -1) break
+            actual = p[actual]
         }
         return camino.reversed()
     }

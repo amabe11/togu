@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +43,9 @@ import mercadito.animacion.ColoresAnimacion
  * @param nodoResaltado Índice del nodo que debe mostrar un halo exterior de resalte.
  * @param onClickVacio Callback invocado al hacer clic en un área libre del lienzo con las coordenadas relativas (0..1).
  * @param onClickNodo Callback invocado al pulsar sobre un nodo especificando su [indice].
- * @param onArrastrarNodo Callback invocado al arrastrar un nodo, retornando su [indice] y sus nuevas coordenadas (0..1).
+ * @param onArrastrarNodo Callback invocado al SOLTAR un nodo arrastrado, con su [indice] y sus nuevas coordenadas (0..1).
+ *   Mientras se arrastra, el nodo se mueve solo en este lienzo: así no se escribe en la BD en cada
+ *   movimiento del mouse ni se recarga el grafo (lo que cortaba el gesto a mitad de camino).
  */
 @Composable
 fun VistaGrafo(
@@ -59,7 +62,15 @@ fun VistaGrafo(
 ) {
     val textMeasurer = rememberTextMeasurer()
     var nodoArrastrado by remember { mutableStateOf<Int?>(null) }
-    var sizePixels by remember { mutableStateOf(Size.Zero) }
+    // Posición relativa (0..1) del nodo mientras se arrastra; null si no se arrastra nada.
+    var posArrastre by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+
+    // Los gestos leen siempre la versión más reciente del grafo y de los callbacks. Así
+    // pointerInput no se reinicia cada vez que cambian (reiniciarlo cancela el gesto en curso).
+    val grafoActual by rememberUpdatedState(grafo)
+    val onClickNodoActual by rememberUpdatedState(onClickNodo)
+    val onClickVacioActual by rememberUpdatedState(onClickVacio)
+    val onArrastrarNodoActual by rememberUpdatedState(onArrastrarNodo)
 
     val radioDp = 26.dp
     val marginDp = 44.dp
@@ -68,86 +79,65 @@ fun VistaGrafo(
         .clip(RoundedCornerShape(12.dp))
         .background(ColoresAnimacion.FONDO_LIENZO)
         .border(1.dp, ColoresAnimacion.BORDE, RoundedCornerShape(12.dp))
-        .pointerInput(grafo, onClickNodo, onClickVacio) {
+        .pointerInput(onClickNodo != null || onClickVacio != null) {
             if (onClickNodo != null || onClickVacio != null) {
                 detectTapGestures { tapOffset ->
-                    val width = size.width.toFloat()
-                    val height = size.height.toFloat()
                     val marginPx = marginDp.toPx()
-                    val effWidth = width - 2 * marginPx
-                    val effHeight = height - 2 * marginPx
-                    val radioPx = radioDp.toPx()
-
-                    var nodoClickeado: Int? = null
-                    for (i in grafo.sedes.indices) {
-                        val sede = grafo.sedes[i]
-                        val px = marginPx + sede.x * effWidth
-                        val py = marginPx + sede.y * effHeight
-                        val dist2 = (tapOffset.x - px) * (tapOffset.x - px) + (tapOffset.y - py) * (tapOffset.y - py)
-                        if (dist2 <= (radioPx * 1.3f) * (radioPx * 1.3f)) {
-                            nodoClickeado = i
-                            break
-                        }
-                    }
+                    val effWidth = size.width - 2 * marginPx
+                    val effHeight = size.height - 2 * marginPx
+                    val nodoClickeado = nodoEn(grafoActual, tapOffset, marginPx, effWidth, effHeight, radioDp.toPx() * 1.3f)
 
                     if (nodoClickeado != null) {
-                        onClickNodo?.invoke(nodoClickeado)
+                        onClickNodoActual?.invoke(nodoClickeado)
                     } else if (effWidth > 0 && effHeight > 0) {
                         val normX = ((tapOffset.x - marginPx) / effWidth).toDouble().coerceIn(0.0, 1.0)
                         val normY = ((tapOffset.y - marginPx) / effHeight).toDouble().coerceIn(0.0, 1.0)
-                        onClickVacio?.invoke(normX, normY)
+                        onClickVacioActual?.invoke(normX, normY)
                     }
                 }
             }
         }
-        .pointerInput(grafo, onArrastrarNodo) {
+        .pointerInput(onArrastrarNodo != null) {
             if (onArrastrarNodo != null) {
                 detectDragGestures(
                     onDragStart = { startOffset ->
-                        val width = size.width.toFloat()
-                        val height = size.height.toFloat()
                         val marginPx = marginDp.toPx()
-                        val effWidth = width - 2 * marginPx
-                        val effHeight = height - 2 * marginPx
-                        val radioPx = radioDp.toPx()
-
-                        nodoArrastrado = null
-                        for (i in grafo.sedes.indices) {
-                            val sede = grafo.sedes[i]
-                            val px = marginPx + sede.x * effWidth
-                            val py = marginPx + sede.y * effHeight
-                            val dist2 = (startOffset.x - px) * (startOffset.x - px) + (startOffset.y - py) * (startOffset.y - py)
-                            if (dist2 <= (radioPx * 1.6f) * (radioPx * 1.6f)) {
-                                nodoArrastrado = i
-                                break
-                            }
-                        }
+                        val effWidth = size.width - 2 * marginPx
+                        val effHeight = size.height - 2 * marginPx
+                        val i = nodoEn(grafoActual, startOffset, marginPx, effWidth, effHeight, radioDp.toPx() * 1.6f)
+                        nodoArrastrado = i
+                        posArrastre = i?.let { grafoActual.sedes[it].x to grafoActual.sedes[it].y }
                     },
                     onDrag = { change, _ ->
-                        val i = nodoArrastrado
-                        if (i != null) {
+                        if (nodoArrastrado != null) {
                             change.consume()
-                            val width = size.width.toFloat()
-                            val height = size.height.toFloat()
                             val marginPx = marginDp.toPx()
-                            val effWidth = width - 2 * marginPx
-                            val effHeight = height - 2 * marginPx
-
+                            val effWidth = size.width - 2 * marginPx
+                            val effHeight = size.height - 2 * marginPx
                             if (effWidth > 0 && effHeight > 0) {
                                 val normX = ((change.position.x - marginPx) / effWidth).toDouble().coerceIn(0.0, 1.0)
                                 val normY = ((change.position.y - marginPx) / effHeight).toDouble().coerceIn(0.0, 1.0)
-                                onArrastrarNodo.invoke(i, normX, normY)
+                                posArrastre = normX to normY
                             }
                         }
                     },
-                    onDragEnd = { nodoArrastrado = null },
-                    onDragCancel = { nodoArrastrado = null }
+                    onDragEnd = {
+                        val i = nodoArrastrado
+                        val pos = posArrastre
+                        // Se guarda una sola vez, al soltar.
+                        if (i != null && pos != null) onArrastrarNodoActual?.invoke(i, pos.first, pos.second)
+                        nodoArrastrado = null
+                        posArrastre = null
+                    },
+                    onDragCancel = {
+                        nodoArrastrado = null
+                        posArrastre = null
+                    }
                 )
             }
         }
 
     Canvas(modifier = modifierGestos) {
-        sizePixels = size
         val width = size.width
         val height = size.height
         val marginPx = marginDp.toPx()
@@ -159,9 +149,11 @@ fun VistaGrafo(
         // Precalcular posiciones absolutas en pixeles
         val posPixels = Array(grafo.sedes.size) { i ->
             val s = grafo.sedes[i]
+            // El nodo que se está arrastrando se dibuja en su posición provisional.
+            val (x, y) = posArrastre.takeIf { i == nodoArrastrado } ?: (s.x to s.y)
             Offset(
-                x = (marginPx + s.x * effWidth).toFloat(),
-                y = (marginPx + s.y * effHeight).toFloat()
+                x = (marginPx + x * effWidth).toFloat(),
+                y = (marginPx + y * effHeight).toFloat()
             )
         }
 
@@ -189,7 +181,7 @@ fun VistaGrafo(
             val textoDistancia = "${ruta.distancia} km"
             val textDistResult = textMeasurer.measure(
                 text = textoDistancia,
-                style = TextStyle(fontSize = 11.sp, color = ColoresAnimacion.TEXTO, fontWeight = FontWeight.Bold)
+                style = TextStyle(fontSize = 13.sp, color = ColoresAnimacion.TEXTO, fontWeight = FontWeight.Bold)
             )
 
             val boxWidth = textDistResult.size.width + 12f
@@ -265,7 +257,7 @@ fun VistaGrafo(
             // Nombre de la sede centrado debajo del círculo
             val nombreLayout = textMeasurer.measure(
                 text = sede.nombre,
-                style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ColoresAnimacion.TEXTO)
+                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ColoresAnimacion.TEXTO)
             )
             val nombreTopLeft = Offset(pos.x - nombreLayout.size.width / 2f, pos.y + radioPx + 4.dp.toPx())
 
@@ -285,7 +277,7 @@ fun VistaGrafo(
             if (etq != null) {
                 val etqLayout = textMeasurer.measure(
                     text = etq,
-                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.ACTUAL)
+                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ColoresAnimacion.ACTUAL)
                 )
                 val etqTopLeft = Offset(pos.x - etqLayout.size.width / 2f, nombreTopLeft.y + nombreLayout.size.height + 2.dp.toPx())
 
@@ -302,4 +294,22 @@ fun VistaGrafo(
             }
         }
     }
+}
+
+/**
+ * Devuelve el índice del primer nodo cuyo centro está a lo más [radio] px de [punto], o null.
+ * Convierte cada posición relativa (0..1) a píxeles igual que el dibujo: margen + x · ancho útil.
+ */
+private fun nodoEn(
+    grafo: GrafoSedes,
+    punto: Offset,
+    marginPx: Float,
+    effWidth: Float,
+    effHeight: Float,
+    radio: Float
+): Int? = grafo.sedes.indices.firstOrNull { i ->
+    val sede = grafo.sedes[i]
+    val dx = punto.x - (marginPx + sede.x * effWidth).toFloat()
+    val dy = punto.y - (marginPx + sede.y * effHeight).toFloat()
+    dx * dx + dy * dy <= radio * radio
 }

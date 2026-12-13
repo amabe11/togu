@@ -47,7 +47,7 @@ import mercadito.animacion.rememberControladorAnimacion
 /**
  * Paso de animación para la construcción iterativa de la matriz completa de distancias (All-Pairs Shortest Path).
  *
- * @property filas Matriz de distancias $V \times V$ acumulada hasta este paso.
+ * @property filas Matriz de distancias V × V acumulada hasta este paso.
  * @property filaActual Índice de la sede origen cuyo algoritmo de Dijkstra acaba de computarse.
  * @property descripcion Explicación textual del paso actual.
  * @property lineaCodigo Línea del pseudocódigo resaltada en el panel lateral.
@@ -115,26 +115,28 @@ fun pasosMatriz(G: List<List<Pair<Int, Int>>>, nombres: List<String>): List<Paso
 
 /**
  * Vista de visualización de la matriz de distancias mínimas (All-Pairs Shortest Path)
- * calculada mediante $V$ ejecuciones del algoritmo de Dijkstra.
+ * calculada mediante V ejecuciones del algoritmo de Dijkstra.
  *
- * Permite seleccionar cualquier celda $(i, j)$ para examinar la ruta detallada
- * y navegar directamente a la animación de Dijkstra desde ese origen.
+ * Permite seleccionar cualquier celda (i, j) para examinar la ruta detallada
+ * y navegar directamente a la animación de Dijkstra de esa ruta.
+ *
+ * @param onVerAnimacion Recibe los ids (de la BD) de la sede origen y la sede destino de la celda.
  */
 @Composable
 fun VistaMatriz(
     grafo: GrafoSedes,
-    onVerAnimacionDesdeSede: (origenSedeId: Int) -> Unit,
+    onVerAnimacion: (origenSedeId: Int, destinoSedeId: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val controlador = rememberControladorAnimacion<PasoMatriz>()
-    var celdaSeleccionada by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val V = grafo.sedes.size
+    // La celda guarda posiciones 0..V-1: si cambian las sedes, esas posiciones ya no valen.
+    var celdaSeleccionada by remember(grafo.sedes.map { it.id }) { mutableStateOf<Pair<Int, Int>?>(null) }
 
     val pasos = remember(grafo) { pasosMatriz(grafo.G, grafo.nombres) }
 
     LaunchedEffect(pasos) {
-        if (pasos.isNotEmpty()) {
-            controlador.cargar(pasos, reproducir = false)
-        }
+        controlador.cargar(pasos, reproducir = false)
     }
 
     val leyenda = listOf(
@@ -176,17 +178,20 @@ fun VistaMatriz(
             lineasCodigo = CODIGO_MATRIZ,
             leyenda = leyenda,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            panelExtra = { paso ->
+            anchoPanelLateral = 300.dp,
+            panelExtra = { _ ->
                 PanelDetalleCelda(
                     celdaSeleccionada = celdaSeleccionada,
                     grafo = grafo,
-                    onVerAnimacionDesdeSede = onVerAnimacionDesdeSede
+                    onVerAnimacion = onVerAnimacion
                 )
             }
         ) { paso ->
-            // Lienzo interactivo: Tabla V x V de la matriz
-            val filas = paso?.filas ?: List(grafo.sedes.size) { List(grafo.sedes.size) { Int.MAX_VALUE } }
-            val filaAct = paso?.filaActual
+            // Lienzo interactivo: tabla V × V. Un paso calculado con otra cantidad de sedes (justo
+            // después de agregar o eliminar una) se ignora hasta que se carguen los pasos nuevos.
+            val pasoValido = paso?.takeIf { it.filas.size == V }
+            val filas = pasoValido?.filas ?: List(V) { List(V) { Int.MAX_VALUE } }
+            val filaAct = pasoValido?.filaActual
 
             Column(
                 modifier = Modifier
@@ -320,7 +325,7 @@ fun VistaMatriz(
 private fun PanelDetalleCelda(
     celdaSeleccionada: Pair<Int, Int>?,
     grafo: GrafoSedes,
-    onVerAnimacionDesdeSede: (origenSedeId: Int) -> Unit
+    onVerAnimacion: (origenSedeId: Int, destinoSedeId: Int) -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -348,11 +353,13 @@ private fun PanelDetalleCelda(
                 val sOrigen = grafo.sedes[i]
                 val sDestino = grafo.sedes[j]
 
-                // Ejecutar Dijkstra desde i para obtener camino exacto hacia j
-                val solver = Dijkstra(grafo.G, grafo.nombres)
-                solver.dijkstra(i)
-                val distVal = solver.dist[j]
-                val camino = solver.reconstruirCamino(j)
+                // Ejecuta Dijkstra desde i para obtener el camino exacto hacia j. Se recuerda para
+                // no repetir el cálculo en cada recomposición.
+                val (distVal, camino) = remember(grafo, i, j) {
+                    val solver = Dijkstra(grafo.G, grafo.nombres)
+                    solver.dijkstra(i)
+                    solver.dist[j] to solver.reconstruirCamino(j)
+                }
 
                 Column(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -383,7 +390,7 @@ private fun PanelDetalleCelda(
                     }
 
                     Button(
-                        onClick = { onVerAnimacionDesdeSede(sOrigen.id) },
+                        onClick = { onVerAnimacion(sOrigen.id, sDestino.id) },
                         modifier = Modifier.padding(top = 4.dp)
                     ) {
                         Text("Ver animación desde ${sOrigen.nombre}")

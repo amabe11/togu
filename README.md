@@ -1,4 +1,4 @@
- # Sistema Mercadito
+# Sistema Mercadito
 
 Proyecto Final de Algorítmica II: app de escritorio en Kotlin + Compose Multiplatform (Material 3) con SQLite.
 Gestiona el inventario, los envíos y las sedes de un mercadito con tres algoritmos vistos en clase.

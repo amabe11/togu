@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,54 +44,63 @@ import mercadito.animacion.rememberControladorAnimacion
  *
  * Utiliza [PlantillaVisualizacion] y el [ControladorAnimacion] para reproducir paso a paso
  * la relajación de aristas, el estado del TreeSet (cola de prioridad) y el árbol de predecesores.
+ *
+ * @param pasos Pasos de la ejecución real de [Dijkstra.dijkstra] (vacío si aún no se calculó).
+ * @param caminoFinal Camino origen → destino (posiciones 0..V-1) que se pinta en el último paso.
+ *   dijkstra() no conoce el destino, así que el camino llega desde la pantalla.
  */
 @Composable
 fun VistaDijkstra(
     grafo: GrafoSedes,
     origenSedeId: Int?,
     pasos: List<PasoDijkstra>,
+    caminoFinal: List<Int>,
     modifier: Modifier = Modifier
 ) {
     val controlador = rememberControladorAnimacion<PasoDijkstra>()
 
+    // Se carga siempre, también una lista vacía: si no, al limpiar el resultado el
+    // controlador seguía mostrando los pasos de un cálculo anterior.
     LaunchedEffect(pasos) {
-        if (pasos.isNotEmpty()) {
-            controlador.cargar(pasos, reproducir = false)
-        }
+        controlador.cargar(pasos, reproducir = false)
     }
 
-    val origenNombre = grafo.sedes.find { it.id == origenSedeId }?.nombre ?: "Origen"
-    val titulo = "Dijkstra desde $origenNombre"
+    // Aristas del camino final en los dos sentidos (el grafo es no dirigido).
+    val aristasCamino = remember(caminoFinal) {
+        caminoFinal.zipWithNext().flatMap { (u, v) -> listOf(u to v, v to u) }.toSet()
+    }
+
+    val origenNombre = grafo.sedes.find { it.id == origenSedeId }?.nombre
+    val titulo = if (origenNombre != null) "Dijkstra desde $origenNombre" else "Dijkstra (calcula una ruta primero)"
 
     val leyenda = listOf(
-        ItemLeyenda(ColoresAnimacion.ACTUAL, "Actual / Revisando"),
-        ItemLeyenda(ColoresAnimacion.ACEPTADO, "Finalizado / Mejora"),
-        ItemLeyenda(ColoresAnimacion.PARCIAL, "En cola (set)"),
-        ItemLeyenda(ColoresAnimacion.DESCARTADO, "No mejora / Borrado"),
+        ItemLeyenda(ColoresAnimacion.ACTUAL, "Nodo actual / arista que se relaja"),
+        ItemLeyenda(ColoresAnimacion.ACEPTADO, "Finalizado / mejora"),
+        ItemLeyenda(ColoresAnimacion.PARCIAL, "En la cola (set)"),
+        ItemLeyenda(ColoresAnimacion.DESCARTADO, "No mejora / par borrado"),
         ItemLeyenda(ColoresAnimacion.INACTIVO, "No alcanzado"),
-        ItemLeyenda(ColoresAnimacion.CAMINO, "Ruta final")
+        ItemLeyenda(ColoresAnimacion.CAMINO, "Camino final")
     )
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Barra superior con botón Animar
+        // Solo el botón: el título ya lo muestra la plantilla.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "Animación paso a paso de Dijkstra",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            if (pasos.isEmpty()) {
+                Text(
+                    "Elige origen y destino y pulsa \"Calcular\" para generar la animación.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             Button(
-                onClick = {
-                    if (pasos.isNotEmpty()) {
-                        controlador.cargar(pasos, reproducir = true)
-                    }
-                },
+                onClick = { controlador.cargar(pasos, reproducir = true) },
                 enabled = pasos.isNotEmpty()
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)
@@ -105,104 +115,86 @@ fun VistaDijkstra(
             lineasCodigo = CODIGO_DIJKSTRA,
             leyenda = leyenda,
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            anchoPanelLateral = 300.dp,
             panelExtra = { paso ->
                 PanelExtraDijkstra(paso = paso, grafo = grafo)
             }
         ) { paso ->
-            // Lienzo del grafo reutilizado con lógica de colores por paso
+            // Un paso calculado con otro grafo (otra cantidad de sedes) no se dibuja:
+            // sus listas no corresponden a las posiciones actuales.
+            val pasoValido = paso?.takeIf { it.dist.size == grafo.sedes.size }
+            // El camino final se pinta en el paso FIN, cuando todas las distancias ya son definitivas.
+            val enFin = pasoValido?.tipo == TipoPasoDijkstra.FIN
+
             VistaGrafo(
                 grafo = grafo,
                 modifier = Modifier.fillMaxSize(),
                 colorNodo = { idx ->
-                    if (paso == null) {
-                        ColoresAnimacion.INACTIVO
-                    } else if (paso.tipo == TipoPasoDijkstra.FIN && paso.camino.contains(idx)) {
-                        ColoresAnimacion.CAMINO
-                    } else if (paso.nodoActual == idx) {
-                        ColoresAnimacion.ACTUAL
-                    } else if (paso.extraidos.contains(idx)) {
-                        ColoresAnimacion.ACEPTADO
-                    } else if (paso.cola.any { it.second == idx }) {
-                        ColoresAnimacion.PARCIAL
-                    } else {
-                        ColoresAnimacion.INACTIVO
+                    when {
+                        pasoValido == null -> ColoresAnimacion.INACTIVO
+                        enFin && idx in caminoFinal -> ColoresAnimacion.CAMINO
+                        pasoValido.nodoActual == idx -> ColoresAnimacion.ACTUAL
+                        idx in pasoValido.extraidos -> ColoresAnimacion.ACEPTADO
+                        pasoValido.cola.any { it.second == idx } -> ColoresAnimacion.PARCIAL
+                        else -> ColoresAnimacion.INACTIVO
                     }
                 },
                 colorArista = { a, b ->
-                    if (paso == null) {
-                        ColoresAnimacion.INACTIVO
-                    } else {
-                        val aristaRevision = paso.aristaActual
-                        val esRevision = aristaRevision != null &&
-                                ((aristaRevision.first == a && aristaRevision.second == b) ||
-                                        (aristaRevision.first == b && aristaRevision.second == a))
-
-                        if (esRevision) {
-                            if (paso.mejora == true) {
-                                ColoresAnimacion.ACEPTADO
-                            } else if (paso.mejora == false) {
-                                ColoresAnimacion.DESCARTADO
-                            } else {
-                                ColoresAnimacion.ACTUAL
-                            }
-                        } else if (paso.tipo == TipoPasoDijkstra.FIN && paso.camino.isNotEmpty()) {
-                            // Si estamos al final, resaltar el camino definitivo
-                            var esAristaCamino = false
-                            for (k in 0 until paso.camino.size - 1) {
-                                val u = paso.camino[k]
-                                val v = paso.camino[k + 1]
-                                if ((u == a && v == b) || (u == b && v == a)) {
-                                    esAristaCamino = true
-                                    break
-                                }
-                            }
-                            if (esAristaCamino) ColoresAnimacion.CAMINO else ColoresAnimacion.INACTIVO
-                        } else {
-                            // Aristas del árbol de predecesores p[v] = u
-                            val esAristaArbol = (paso.p[b] == a && paso.p[b] != -1) || (paso.p[a] == b && paso.p[a] != -1)
-                            if (esAristaArbol) ColoresAnimacion.ACEPTADO.copy(alpha = 0.7f) else ColoresAnimacion.INACTIVO
-                        }
+                    when (estadoArista(pasoValido, a, b, enFin, aristasCamino)) {
+                        EstadoArista.RELAJANDO -> ColoresAnimacion.ACTUAL
+                        EstadoArista.MEJORA -> ColoresAnimacion.ACEPTADO
+                        EstadoArista.NO_MEJORA -> ColoresAnimacion.DESCARTADO
+                        EstadoArista.CAMINO -> ColoresAnimacion.CAMINO
+                        EstadoArista.ARBOL -> ColoresAnimacion.ACEPTADO.copy(alpha = 0.5f)
+                        EstadoArista.NORMAL -> ColoresAnimacion.INACTIVO
                     }
                 },
                 grosorArista = { a, b ->
-                    if (paso == null) {
-                        3f
-                    } else {
-                        val aristaRevision = paso.aristaActual
-                        val esRevision = aristaRevision != null &&
-                                ((aristaRevision.first == a && aristaRevision.second == b) ||
-                                        (aristaRevision.first == b && aristaRevision.second == a))
-
-                        if (esRevision) {
-                            6f
-                        } else if (paso.tipo == TipoPasoDijkstra.FIN && paso.camino.isNotEmpty()) {
-                            var esAristaCamino = false
-                            for (k in 0 until paso.camino.size - 1) {
-                                val u = paso.camino[k]
-                                val v = paso.camino[k + 1]
-                                if ((u == a && v == b) || (u == b && v == a)) {
-                                    esAristaCamino = true
-                                    break
-                                }
-                            }
-                            if (esAristaCamino) 6f else 3f
-                        } else {
-                            val esAristaArbol = (paso.p[b] == a && paso.p[b] != -1) || (paso.p[a] == b && paso.p[a] != -1)
-                            if (esAristaArbol) 4.5f else 3f
-                        }
+                    when (estadoArista(pasoValido, a, b, enFin, aristasCamino)) {
+                        EstadoArista.RELAJANDO, EstadoArista.MEJORA, EstadoArista.NO_MEJORA, EstadoArista.CAMINO -> 6f
+                        EstadoArista.ARBOL -> 4.5f
+                        EstadoArista.NORMAL -> 3f
                     }
                 },
                 etiquetaNodo = { idx ->
-                    if (paso == null) {
-                        "d = ∞"
-                    } else {
-                        val dVal = paso.dist[idx]
-                        if (dVal == Int.MAX_VALUE) "d = ∞" else "d = $dVal km"
-                    }
+                    val dVal = pasoValido?.dist?.get(idx) ?: Int.MAX_VALUE
+                    if (dVal == Int.MAX_VALUE) "d = ∞" else "d = $dVal km"
                 },
-                nodoResaltado = paso?.nodoActual
+                nodoResaltado = pasoValido?.nodoActual
             )
         }
+    }
+}
+
+/** Cómo se dibuja una arista en un paso de la animación. */
+private enum class EstadoArista { RELAJANDO, MEJORA, NO_MEJORA, CAMINO, ARBOL, NORMAL }
+
+/**
+ * Decide el estado de la arista (a, b) en el [paso]:
+ * - la arista que se revisa: azul mientras se compara (REVISAR_ARISTA que sí mejora), verde en el
+ *   paso MEJORA y roja si no mejora. Así se ve primero "se relaja" y después el resultado;
+ * - en el paso FIN, las aristas del camino final;
+ * - antes del FIN, las aristas del árbol de predecesores (p[v] = u), en verde tenue.
+ */
+private fun estadoArista(
+    paso: PasoDijkstra?,
+    a: Int,
+    b: Int,
+    enFin: Boolean,
+    aristasCamino: Set<Pair<Int, Int>>
+): EstadoArista {
+    if (paso == null) return EstadoArista.NORMAL
+    val revisada = paso.aristaActual
+    val esRevisada = revisada != null &&
+        ((revisada.first == a && revisada.second == b) || (revisada.first == b && revisada.second == a))
+    return when {
+        esRevisada && paso.mejora == false -> EstadoArista.NO_MEJORA
+        esRevisada && paso.tipo == TipoPasoDijkstra.MEJORA -> EstadoArista.MEJORA
+        esRevisada -> EstadoArista.RELAJANDO
+        enFin -> if ((a to b) in aristasCamino) EstadoArista.CAMINO else EstadoArista.NORMAL
+        // p[origen] = origen, así que el origen nunca forma una arista consigo mismo.
+        (paso.p[b] == a && a != b) || (paso.p[a] == b && a != b) -> EstadoArista.ARBOL
+        else -> EstadoArista.NORMAL
     }
 }
 
@@ -265,12 +257,19 @@ private fun PanelExtraDijkstra(
                             }
                         }
 
+                        // En un paso MEJORA, el par recién insertado (dist[candidata], candidata) va en verde:
+                        // junto con el par borrado tachado, así se ve el "decrease-key" del set.
+                        val parNuevo = paso.candidata
+                            ?.takeIf { paso.tipo == TipoPasoDijkstra.MEJORA }
+                            ?.let { Pair(paso.dist[it], it) }
+
                         // Lista de pares en la cola
                         paso.cola.forEachIndexed { i, par ->
                             val distVal = par.first
                             val nIdx = par.second
                             val nomSede = grafo.sedes.getOrNull(nIdx)?.nombre ?: "Nodo $nIdx"
                             val esPrimero = i == 0
+                            val esNuevo = par == parNuevo
 
                             Row(
                                 modifier = Modifier
@@ -284,14 +283,18 @@ private fun PanelExtraDijkstra(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    "($distVal km, $nomSede)",
+                                    if (esNuevo) "+ ($distVal km, $nomSede)" else "($distVal km, $nomSede)",
                                     style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = if (esPrimero) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (esPrimero) ColoresAnimacion.ACTUAL else MaterialTheme.colorScheme.onSurface
+                                    fontWeight = if (esPrimero || esNuevo) FontWeight.Bold else FontWeight.Normal,
+                                    color = when {
+                                        esNuevo -> ColoresAnimacion.ACEPTADO
+                                        esPrimero -> ColoresAnimacion.ACTUAL
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    }
                                 )
                                 if (esPrimero) {
                                     Text(
-                                        "siguiente",
+                                        "siguiente en salir",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = ColoresAnimacion.ACTUAL,
                                         fontWeight = FontWeight.Bold
@@ -329,7 +332,7 @@ private fun PanelExtraDijkstra(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 2.dp))
 
-                if (paso == null) {
+                if (paso == null || paso.dist.size != grafo.sedes.size) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text("(Sin datos)", style = MaterialTheme.typography.bodySmall, color = ColoresAnimacion.INACTIVO)
                     }
@@ -347,7 +350,9 @@ private fun PanelExtraDijkstra(
                             val pIdx = paso.p[i]
                             val pTexto = if (pIdx == -1) "-" else grafo.sedes.getOrNull(pIdx)?.nombre ?: "-"
 
-                            val esModificado = (i == paso.candidata && paso.mejora == true) || (i == paso.nodoActual)
+                            // Fila que cambió en este paso: dist/p del vecino mejorado, o el nodo recién extraído.
+                            val esModificado = (paso.tipo == TipoPasoDijkstra.MEJORA && i == paso.candidata) ||
+                                (paso.tipo == TipoPasoDijkstra.EXTRAER && i == paso.nodoActual)
 
                             Row(
                                 modifier = Modifier

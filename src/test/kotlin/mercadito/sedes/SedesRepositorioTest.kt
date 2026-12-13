@@ -6,6 +6,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SedesRepositorioTest {
@@ -101,5 +103,41 @@ class SedesRepositorioTest {
 
         assertEquals(Int.MAX_VALUE, d.dist[idxAislada])
         assertTrue(d.reconstruirCamino(idxAislada).isEmpty())
+    }
+
+    @Test
+    fun `nombre de sede repetido o vacio se rechaza con un mensaje claro`() {
+        val error = assertFailsWith<IllegalArgumentException> {
+            SedesRepositorio.agregarSede("Sede Norte", 0.1, 0.1)
+        }
+        assertTrue(error.message!!.contains("Ya existe"))
+
+        assertFailsWith<IllegalArgumentException> { SedesRepositorio.renombrarSede(1, "Sede Sur") }
+        assertFailsWith<IllegalArgumentException> { SedesRepositorio.agregarSede("   ", 0.1, 0.1) }
+    }
+
+    @Test
+    fun `calcularRuta usa ids de la BD y los convierte a posiciones`() {
+        // Tras eliminar Sede Centro (id 4), los ids ya no coinciden con las posiciones:
+        // Sede Feria tiene id 6 pero está en la posición 4. Usar el id como posición fallaba.
+        SedesRepositorio.eliminarSede(4)
+        val grafo = SedesRepositorio.cargarGrafo()
+
+        val resultado = calcularRuta(grafo, origenId = 1, destinoId = 6)!!
+
+        assertEquals(12, resultado.distanciaTotal) // Almacén → Sur (2) → Feria (10)
+        assertEquals(grafo.indiceDe(1), resultado.caminoNodos.first())
+        assertEquals(grafo.indiceDe(6), resultado.caminoNodos.last())
+        assertEquals(grafo.sedes.size, resultado.distancias.size)
+        assertTrue(resultado.pasos.isNotEmpty())
+    }
+
+    @Test
+    fun `calcularRuta devuelve null si una sede ya no existe`() {
+        SedesRepositorio.eliminarSede(5)
+        val grafo = SedesRepositorio.cargarGrafo()
+
+        assertNull(calcularRuta(grafo, origenId = 1, destinoId = 5))
+        assertNull(calcularRuta(grafo, origenId = 5, destinoId = 1))
     }
 }
