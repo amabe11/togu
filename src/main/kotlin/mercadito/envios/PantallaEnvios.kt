@@ -278,7 +278,8 @@ fun PantallaEnvios() {
                 leyenda = leyenda,
                 modifier = Modifier
                     .weight(if (mostrarPanelGestion) 0.66f else 1f)
-                    .fillMaxHeight()
+                    .fillMaxHeight(),
+                panelExtra = { paso -> PanelIteraciones(paso, pesos, dias) },
             ) { paso ->
                 VistaBusquedaBinaria(paso = paso, pesos = pesos, dias = dias)
             }
