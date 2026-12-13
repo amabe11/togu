@@ -126,3 +126,13 @@ fun calcularRuta(grafo: GrafoSedes, origenId: Int, destinoId: Int): ResultadoCal
         pasos = pasos
     )
 }
+
+/**
+ * Nombre corto para tablas angostas: "Almacén Central" → "Almacén", "Sede Norte" → "Norte".
+ * Sin esto, en columnas chicas todas las filas se veían como "Sede".
+ */
+fun nombreCorto(nombre: String): String = when {
+    nombre.startsWith("Almacén", ignoreCase = true) -> "Almacén"
+    nombre.startsWith("Sede ", ignoreCase = true) -> nombre.substring(5).trim()
+    else -> nombre.take(10)
+}

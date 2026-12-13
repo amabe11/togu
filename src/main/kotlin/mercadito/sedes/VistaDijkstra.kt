@@ -73,53 +73,28 @@ fun VistaDijkstra(
     val origenNombre = grafo.sedes.find { it.id == origenSedeId }?.nombre
     val titulo = if (origenNombre != null) "Dijkstra desde $origenNombre" else "Dijkstra (calcula una ruta primero)"
 
+    // Textos cortos: con textos largos la leyenda ocupaba 4 renglones y le quitaba alto al grafo.
     val leyenda = listOf(
-        ItemLeyenda(ColoresAnimacion.ACTUAL, "Nodo actual / arista que se relaja"),
+        ItemLeyenda(ColoresAnimacion.ACTUAL, "Actual / se relaja"),
         ItemLeyenda(ColoresAnimacion.ACEPTADO, "Finalizado / mejora"),
-        ItemLeyenda(ColoresAnimacion.PARCIAL, "En la cola (set)"),
-        ItemLeyenda(ColoresAnimacion.DESCARTADO, "No mejora / par borrado"),
-        ItemLeyenda(ColoresAnimacion.INACTIVO, "No alcanzado"),
-        ItemLeyenda(ColoresAnimacion.CAMINO, "Camino final")
+        ItemLeyenda(ColoresAnimacion.PARCIAL, "En la cola"),
+        ItemLeyenda(ColoresAnimacion.DESCARTADO, "No mejora"),
+        ItemLeyenda(ColoresAnimacion.INACTIVO, "Sin alcanzar"),
+        ItemLeyenda(ColoresAnimacion.CAMINO, "Camino")
     )
 
-    Column(modifier = modifier.fillMaxSize()) {
-        // Solo el botón: el título ya lo muestra la plantilla.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (pasos.isEmpty()) {
-                Text(
-                    "Elige origen y destino y pulsa \"Calcular\" para generar la animación.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Button(
-                onClick = { controlador.cargar(pasos, reproducir = true) },
-                enabled = pasos.isNotEmpty()
-            ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(4.dp))
-                Text("Animar")
-            }
+    PlantillaVisualizacion(
+        controlador = controlador,
+        titulo = titulo,
+        lineasCodigo = CODIGO_DIJKSTRA,
+        leyenda = leyenda,
+        modifier = modifier.fillMaxSize(),
+        anchoPanelLateral = 300.dp,
+        panelExtra = { paso ->
+            PanelExtraDijkstra(paso = paso, grafo = grafo)
         }
-
-        PlantillaVisualizacion(
-            controlador = controlador,
-            titulo = titulo,
-            lineasCodigo = CODIGO_DIJKSTRA,
-            leyenda = leyenda,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            anchoPanelLateral = 300.dp,
-            panelExtra = { paso ->
-                PanelExtraDijkstra(paso = paso, grafo = grafo)
-            }
-        ) { paso ->
+    ) { paso ->
+        Box(Modifier.fillMaxSize()) {
             // Un paso calculado con otro grafo (otra cantidad de sedes) no se dibuja:
             // sus listas no corresponden a las posiciones actuales.
             val pasoValido = paso?.takeIf { it.dist.size == grafo.sedes.size }
@@ -162,6 +137,17 @@ fun VistaDijkstra(
                 },
                 nodoResaltado = pasoValido?.nodoActual
             )
+
+            // "Animar" va dentro del lienzo, en una esquina: en su propia fila le quitaba alto al grafo.
+            Button(
+                onClick = { controlador.cargar(pasos, reproducir = true) },
+                enabled = pasos.isNotEmpty(),
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(4.dp))
+                Text("Animar")
+            }
         }
     }
 }
@@ -211,7 +197,7 @@ private fun PanelExtraDijkstra(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(180.dp),
+            .height(150.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Columna 1: Cola de prioridad (Set)
@@ -225,7 +211,7 @@ private fun PanelExtraDijkstra(
                     .padding(10.dp)
             ) {
                 Text(
-                    "Cola de prioridad (TreeSet)",
+                    "Cola (set)",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = ColoresAnimacion.ACTUAL
@@ -246,7 +232,7 @@ private fun PanelExtraDijkstra(
                         // Muestra disminución de clave si hubo parBorrado
                         val borrado = paso.parBorrado
                         if (borrado != null) {
-                            val nomB = grafo.sedes.getOrNull(borrado.second)?.nombre ?: "Nodo ${borrado.second}"
+                            val nomB = grafo.sedes.getOrNull(borrado.second)?.let { nombreCorto(it.nombre) } ?: "Nodo ${borrado.second}"
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "- Borrado: (${borrado.first} km, $nomB)",
@@ -267,7 +253,7 @@ private fun PanelExtraDijkstra(
                         paso.cola.forEachIndexed { i, par ->
                             val distVal = par.first
                             val nIdx = par.second
-                            val nomSede = grafo.sedes.getOrNull(nIdx)?.nombre ?: "Nodo $nIdx"
+                            val nomSede = grafo.sedes.getOrNull(nIdx)?.let { nombreCorto(it.nombre) } ?: "Nodo $nIdx"
                             val esPrimero = i == 0
                             val esNuevo = par == parNuevo
 
@@ -294,7 +280,7 @@ private fun PanelExtraDijkstra(
                                 )
                                 if (esPrimero) {
                                     Text(
-                                        "siguiente en salir",
+                                        "sale",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = ColoresAnimacion.ACTUAL,
                                         fontWeight = FontWeight.Bold
@@ -318,7 +304,7 @@ private fun PanelExtraDijkstra(
                     .padding(10.dp)
             ) {
                 Text(
-                    "Tabla de distancias y predecesores",
+                    "dist y p",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = ColoresAnimacion.ACTUAL
@@ -344,11 +330,11 @@ private fun PanelExtraDijkstra(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         for (i in grafo.sedes.indices) {
-                            val sedeNom = grafo.sedes[i].nombre
+                            val sedeNom = nombreCorto(grafo.sedes[i].nombre)
                             val dVal = paso.dist[i]
                             val dTexto = if (dVal == Int.MAX_VALUE) "∞" else "$dVal km"
                             val pIdx = paso.p[i]
-                            val pTexto = if (pIdx == -1) "-" else grafo.sedes.getOrNull(pIdx)?.nombre ?: "-"
+                            val pTexto = if (pIdx == -1) "-" else grafo.sedes.getOrNull(pIdx)?.let { nombreCorto(it.nombre) } ?: "-"
 
                             // Fila que cambió en este paso: dist/p del vecino mejorado, o el nodo recién extraído.
                             val esModificado = (paso.tipo == TipoPasoDijkstra.MEJORA && i == paso.candidata) ||
