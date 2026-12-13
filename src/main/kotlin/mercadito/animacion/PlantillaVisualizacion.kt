@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -40,6 +41,8 @@ import androidx.compose.ui.unit.dp
  * encima el aviso "Ejecuta una operación para ver la animación".
  *
  * @param lineasCodigo código que se muestra a la derecha; `PasoAnimacion.lineaCodigo` indexa desde 1.
+ * @param anchoPanelLateral ancho de la columna de código y descripción. Bájalo si la plantilla
+ *   comparte la pantalla con otros paneles y el lienzo queda angosto.
  */
 @Composable
 fun <T : PasoAnimacion> PlantillaVisualizacion(
@@ -48,6 +51,7 @@ fun <T : PasoAnimacion> PlantillaVisualizacion(
     lineasCodigo: List<String>,
     leyenda: List<ItemLeyenda>,
     modifier: Modifier = Modifier,
+    anchoPanelLateral: Dp = 380.dp,
     panelExtra: (@Composable (T?) -> Unit)? = null,
     lienzo: @Composable (T?) -> Unit,
 ) {
@@ -60,8 +64,8 @@ fun <T : PasoAnimacion> PlantillaVisualizacion(
     Column(modifier = modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(titulo, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            LeyendaColores(leyenda)
+            Spacer(Modifier.width(16.dp))
+            LeyendaColores(leyenda, Modifier.weight(1f))
         }
 
         Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -99,7 +103,7 @@ fun <T : PasoAnimacion> PlantillaVisualizacion(
             }
 
             Column(
-                modifier = Modifier.width(380.dp).fillMaxHeight(),
+                modifier = Modifier.width(anchoPanelLateral).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 PanelCodigo(lineasCodigo, paso?.lineaCodigo, Modifier.weight(1f).fillMaxWidth())
