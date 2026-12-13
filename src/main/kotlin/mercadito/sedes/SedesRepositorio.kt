@@ -1,6 +1,7 @@
 package mercadito.sedes
 
 import mercadito.datos.BaseDeDatos
+import java.sql.SQLException
 import java.sql.Statement
 
 /**
@@ -46,15 +47,18 @@ object SedesRepositorio {
      * @return El ID autogenerado asignado a la nueva sede.
      */
     fun agregarSede(nombre: String, x: Double, y: Double): Int {
+        require(nombre.isNotBlank()) { "El nombre de la sede no puede estar vacío" }
         val sql = "INSERT INTO sede (nombre, x, y) VALUES (?, ?, ?)"
-        return BaseDeDatos.conexion().use { conn ->
-            conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS).use { ps ->
-                ps.setString(1, nombre)
-                ps.setDouble(2, x)
-                ps.setDouble(3, y)
-                ps.executeUpdate()
-                ps.generatedKeys.use { rs ->
-                    if (rs.next()) rs.getInt(1) else throw IllegalStateException("No se obtuvo ID al agregar la sede")
+        return traducirNombreRepetido(nombre) {
+            BaseDeDatos.conexion().use { conn ->
+                conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS).use { ps ->
+                    ps.setString(1, nombre)
+                    ps.setDouble(2, x)
+                    ps.setDouble(3, y)
+                    ps.executeUpdate()
+                    ps.generatedKeys.use { rs ->
+                        if (rs.next()) rs.getInt(1) else throw IllegalStateException("No se obtuvo ID al agregar la sede")
+                    }
                 }
             }
         }
@@ -64,15 +68,32 @@ object SedesRepositorio {
      * Modifica el nombre de una sede existente.
      */
     fun renombrarSede(id: Int, nombre: String) {
+        require(nombre.isNotBlank()) { "El nombre de la sede no puede estar vacío" }
         val sql = "UPDATE sede SET nombre = ? WHERE id = ?"
-        BaseDeDatos.conexion().use { conn ->
-            conn.prepareStatement(sql).use { ps ->
-                ps.setString(1, nombre)
-                ps.setInt(2, id)
-                ps.executeUpdate()
+        traducirNombreRepetido(nombre) {
+            BaseDeDatos.conexion().use { conn ->
+                conn.prepareStatement(sql).use { ps ->
+                    ps.setString(1, nombre)
+                    ps.setInt(2, id)
+                    ps.executeUpdate()
+                }
             }
         }
     }
+
+    /**
+     * La columna `sede.nombre` es UNIQUE: si se repite, SQLite lanza un error técnico
+     * ("[SQLITE_CONSTRAINT_UNIQUE] ..."). Lo cambiamos por un mensaje claro para el Snackbar.
+     */
+    private fun <T> traducirNombreRepetido(nombre: String, accion: () -> T): T =
+        try {
+            accion()
+        } catch (e: SQLException) {
+            if (e.message?.contains("UNIQUE", ignoreCase = true) == true) {
+                throw IllegalArgumentException("Ya existe una sede llamada '$nombre'")
+            }
+            throw e
+        }
 
     /**
      * Modifica la ubicación (x, y) de una sede existente en el lienzo.

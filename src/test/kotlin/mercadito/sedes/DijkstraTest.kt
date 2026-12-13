@@ -179,4 +179,68 @@ class DijkstraTest {
 
         return dist.map { fila -> fila.toList() }
     }
+
+    @Test
+    fun `grafo de un solo nodo`() {
+        val d = Dijkstra(construirGrafo(1, emptyList()))
+        val pasos = mutableListOf<PasoDijkstra>()
+
+        d.dijkstra(0, pasos)
+
+        assertEquals(listOf(0), d.dist)
+        assertEquals(listOf(0), d.p)
+        assertEquals(listOf(0), d.reconstruirCamino(0))
+        assertEquals(
+            listOf(TipoPasoDijkstra.INICIO, TipoPasoDijkstra.EXTRAER, TipoPasoDijkstra.FIN),
+            pasos.map { it.tipo }
+        )
+    }
+
+    @Test
+    fun `el camino al propio origen es solo el origen`() {
+        val d = Dijkstra(crearGrafoEjemplo())
+        d.dijkstra(3)
+        assertEquals(listOf(3), d.reconstruirCamino(3))
+    }
+
+    @Test
+    fun `cada nodo alcanzable se extrae exactamente una vez`() {
+        val random = Random(7)
+        repeat(100) {
+            val n = random.nextInt(1, 10)
+            val aristas = (0 until random.nextInt(0, n * 2 + 1)).mapNotNull {
+                val u = random.nextInt(n)
+                val v = random.nextInt(n)
+                if (u == v) null else Triple(u, v, random.nextInt(1, 20))
+            }
+            val d = Dijkstra(construirGrafo(n, aristas))
+            val pasos = mutableListOf<PasoDijkstra>()
+            d.dijkstra(0, pasos)
+
+            val extraidos = pasos.filter { it.tipo == TipoPasoDijkstra.EXTRAER }.map { it.nodoActual }
+            val alcanzables = d.dist.indices.filter { d.dist[it] != Int.MAX_VALUE }
+            assertEquals(alcanzables.size, extraidos.size, "Algún nodo se extrajo más de una vez")
+            assertEquals(alcanzables.toSet(), extraidos.toSet())
+        }
+    }
+
+    @Test
+    fun `cada paso resalta la linea de codigo que se acaba de ejecutar`() {
+        val pasos = mutableListOf<PasoDijkstra>()
+        Dijkstra(crearGrafoEjemplo()).dijkstra(0, pasos)
+
+        // Texto que debe tener la línea resaltada por cada tipo de paso (lineaCodigo cuenta desde 1).
+        val esperado = mapOf(
+            TipoPasoDijkstra.INICIO to "pq.add(Pair(0, nodo))",
+            TipoPasoDijkstra.EXTRAER to "pq.remove(par)",
+            TipoPasoDijkstra.REVISAR_ARISTA to "if (distancia + peso < dist[nodoVecino])",
+            TipoPasoDijkstra.MEJORA to "pq.add(Pair(dist[nodoVecino], nodoVecino))"
+        )
+        for (paso in pasos) {
+            val linea = CODIGO_DIJKSTRA[paso.lineaCodigo - 1]
+            val texto = esperado[paso.tipo] ?: continue
+            assertTrue(texto in linea, "El paso ${paso.tipo} resalta \"$linea\"")
+        }
+        assertEquals(CODIGO_DIJKSTRA.size, pasos.last().lineaCodigo)
+    }
 }

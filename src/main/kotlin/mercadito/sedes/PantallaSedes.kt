@@ -38,7 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,41 +57,16 @@ import kotlinx.coroutines.launch
 import mercadito.animacion.ColoresAnimacion
 
 /**
- * Resultado completo del cálculo de la ruta más corta con Dijkstra.
- */
-data class ResultadoCalculo(
-    val origenId: Int,
-    val destinoId: Int,
-    val distancias: List<Int>,
-    val predecesores: List<Int>,
-    val caminoNodos: List<Int>,
-    val caminoAristas: Set<Pair<Int, Int>>,
-    val distanciaTotal: Int,
-    val pasos: List<PasoDijkstra>
-)
-
-/**
  * Pantalla principal del Módulo de Sedes (Logística de distribución y caminos mínimos).
  */
 @Composable
 fun PantallaSedes() {
     var grafo by remember { mutableStateOf<GrafoSedes?>(null) }
+    var errorCarga by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    fun cargarGrafoActual() {
-        try {
-            grafo = SedesRepositorio.cargarGrafo()
-        } catch (e: Exception) {
-            scope.launch { snackbarHostState.showSnapshot("Error al cargar datos: ${e.message}") }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        cargarGrafoActual()
-    }
-
-    // Estados de cálculo de la ruta más corta
+    // Estados de cálculo de la ruta más corta (guardan ids de la BD, no posiciones)
     var origenSeleccionadoId by remember { mutableStateOf<Int?>(null) }
     var destinoSeleccionadoId by remember { mutableStateOf<Int?>(null) }
     var resultadoCalculo by remember { mutableStateOf<ResultadoCalculo?>(null) }
@@ -117,14 +92,55 @@ fun PantallaSedes() {
     var rutaDestinoId by remember { mutableStateOf<Int?>(null) }
     var rutaDistanciaText by remember { mutableStateOf("") }
 
+    /**
+     * Recarga el grafo desde la BD y deja el resto del estado coherente con él.
+     *
+     * Las listas del resultado (distancias, pasos de la animación) se indexan por posición
+     * 0..V-1 del grafo con que se calcularon. Si se agrega o elimina una sede, esas posiciones
+     * cambian y mostrar el resultado viejo leía fuera de la lista (la app se cerraba). Por eso
+     * el resultado se vuelve a calcular con el grafo nuevo, y las selecciones que apuntan a una
+     * sede que ya no existe se limpian.
+     */
+    fun cargarGrafoActual() {
+        val nuevo = try {
+            SedesRepositorio.cargarGrafo()
+        } catch (e: Exception) {
+            errorCarga = e.message ?: e.toString()
+            scope.launch { snackbarHostState.showSnackbar("Error al cargar datos: ${e.message}") }
+            return
+        }
+        errorCarga = null
+        grafo = nuevo
+
+        val ids = nuevo.sedes.map { it.id }.toSet()
+        if (origenSeleccionadoId !in ids) origenSeleccionadoId = null
+        if (destinoSeleccionadoId !in ids) destinoSeleccionadoId = null
+        if (rutaOrigenId !in ids) rutaOrigenId = null
+        if (rutaDestinoId !in ids) rutaDestinoId = null
+        resultadoCalculo = resultadoCalculo?.let { calcularRuta(nuevo, it.origenId, it.destinoId) }
+    }
+
+    LaunchedEffect(Unit) {
+        cargarGrafoActual()
+    }
+
     val g = grafo
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         if (g == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Cargando grafo de sedes...")
+            Box(Modifier.fillMaxSize().padding(paddingValues), contentAlignment = Alignment.Center) {
+                val error = errorCarga
+                if (error == null) {
+                    Text("Cargando grafo de sedes...")
+                } else {
+                    // Sin esto, un error al leer la BD dejaba la pantalla en "Cargando..." para siempre.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("No se pudieron cargar las sedes: $error", color = MaterialTheme.colorScheme.error)
+                        Button(onClick = { cargarGrafoActual() }) { Text("Reintentar") }
+                    }
+                }
             }
         } else {
             Row(
@@ -144,6 +160,8 @@ fun PantallaSedes() {
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    Text("Sedes", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+
                     // --- SECCIÓN 1: SEDES ---
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -256,15 +274,15 @@ fun PantallaSedes() {
                                     val distVal = rutaDistanciaText.toIntOrNull()
 
                                     if (orig == null || dest == null) {
-                                        scope.launch { snackbarHostState.showSnapshot("Selecciona ambas sedes") }
+                                        scope.launch { snackbarHostState.showSnackbar("Selecciona ambas sedes") }
                                         return@Button
                                     }
                                     if (orig == dest) {
-                                        scope.launch { snackbarHostState.showSnapshot("Las sedes deben ser distintas") }
+                                        scope.launch { snackbarHostState.showSnackbar("Las sedes deben ser distintas") }
                                         return@Button
                                     }
                                     if (distVal == null || distVal <= 0) {
-                                        scope.launch { snackbarHostState.showSnapshot("Ingresa una distancia entera > 0") }
+                                        scope.launch { snackbarHostState.showSnackbar("Ingresa una distancia entera > 0") }
                                         return@Button
                                     }
 
@@ -272,9 +290,9 @@ fun PantallaSedes() {
                                         SedesRepositorio.agregarRuta(orig, dest, distVal)
                                         cargarGrafoActual()
                                         rutaDistanciaText = ""
-                                        scope.launch { snackbarHostState.showSnapshot("Ruta guardada exitosamente") }
+                                        scope.launch { snackbarHostState.showSnackbar("Ruta guardada exitosamente") }
                                     } catch (e: Exception) {
-                                        scope.launch { snackbarHostState.showSnapshot("Error: ${e.message}") }
+                                        scope.launch { snackbarHostState.showSnackbar("Error: ${e.message}") }
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()
@@ -333,38 +351,16 @@ fun PantallaSedes() {
                                     val origId = origenSeleccionadoId
                                     val destId = destinoSeleccionadoId
                                     if (origId == null || destId == null) {
-                                        scope.launch { snackbarHostState.showSnapshot("Selecciona origen y destino") }
+                                        scope.launch { snackbarHostState.showSnackbar("Selecciona origen y destino") }
                                         return@Button
                                     }
 
-                                    val idxOrig = g.indiceDe(origId)
-                                    val idxDest = g.indiceDe(destId)
-
-                                    val solver = Dijkstra(g.G, g.nombres)
-                                    val pasos = mutableListOf<PasoDijkstra>()
-                                    solver.dijkstra(idxOrig, pasos)
-
-                                    val camino = solver.reconstruirCamino(idxDest)
-                                    val distTot = solver.dist[idxDest]
-
-                                    val aristasCamino = mutableSetOf<Pair<Int, Int>>()
-                                    for (k in 0 until camino.size - 1) {
-                                        val u = camino[k]
-                                        val v = camino[k + 1]
-                                        aristasCamino.add(Pair(u, v))
-                                        aristasCamino.add(Pair(v, u))
+                                    val resultado = calcularRuta(g, origId, destId)
+                                    if (resultado == null) {
+                                        scope.launch { snackbarHostState.showSnackbar("La sede elegida ya no existe") }
+                                        return@Button
                                     }
-
-                                    resultadoCalculo = ResultadoCalculo(
-                                        origenId = origId,
-                                        destinoId = destId,
-                                        distancias = solver.dist.toList(),
-                                        predecesores = solver.p.toList(),
-                                        caminoNodos = camino,
-                                        caminoAristas = aristasCamino,
-                                        distanciaTotal = distTot,
-                                        pasos = pasos
-                                    )
+                                    resultadoCalculo = resultado
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -429,7 +425,7 @@ fun PantallaSedes() {
                         .weight(0.65f)
                         .fillMaxHeight()
                 ) {
-                    TabRow(selectedTabIndex = pestanaSeleccionada) {
+                    PrimaryTabRow(selectedTabIndex = pestanaSeleccionada) {
                         Tab(
                             selected = pestanaSeleccionada == 0,
                             onClick = { pestanaSeleccionada = 0 },
@@ -502,42 +498,33 @@ fun PantallaSedes() {
                                             SedesRepositorio.moverSede(s.id, x, y)
                                             cargarGrafoActual()
                                         } catch (e: Exception) {
-                                            scope.launch { snackbarHostState.showSnapshot("Error al mover: ${e.message}") }
+                                            scope.launch { snackbarHostState.showSnackbar("Error al mover: ${e.message}") }
                                         }
                                     }
                                 )
                             }
                             1 -> {
                                 val res = resultadoCalculo
-                                val pasos = res?.pasos ?: emptyList()
-                                val origId = res?.origenId ?: g.sedes.firstOrNull()?.id
                                 VistaDijkstra(
                                     grafo = g,
-                                    origenSedeId = origId,
-                                    pasos = pasos,
+                                    origenSedeId = res?.origenId,
+                                    pasos = res?.pasos ?: emptyList(),
+                                    caminoFinal = res?.caminoNodos ?: emptyList(),
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
                             2 -> {
                                 VistaMatriz(
                                     grafo = g,
-                                    onVerAnimacionDesdeSede = { sId ->
-                                        origenSeleccionadoId = sId
-                                        val idxOrig = g.indiceDe(sId)
-                                        val solver = Dijkstra(g.G, g.nombres)
-                                        val pasos = mutableListOf<PasoDijkstra>()
-                                        solver.dijkstra(idxOrig, pasos)
-                                        resultadoCalculo = ResultadoCalculo(
-                                            origenId = sId,
-                                            destinoId = destinoSeleccionadoId ?: sId,
-                                            distancias = solver.dist.toList(),
-                                            predecesores = solver.p.toList(),
-                                            caminoNodos = solver.reconstruirCamino(destinoSeleccionadoId ?: sId),
-                                            caminoAristas = emptySet(),
-                                            distanciaTotal = solver.dist[destinoSeleccionadoId ?: sId],
-                                            pasos = pasos
-                                        )
-                                        pestanaSeleccionada = 1
+                                    onVerAnimacion = { origenId, destinoId ->
+                                        // La celda elegida (origen, destino) pasa a ser el cálculo actual.
+                                        val resultado = calcularRuta(g, origenId, destinoId)
+                                        if (resultado != null) {
+                                            origenSeleccionadoId = origenId
+                                            destinoSeleccionadoId = destinoId
+                                            resultadoCalculo = resultado
+                                            pestanaSeleccionada = 1
+                                        }
                                     },
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -578,9 +565,9 @@ fun PantallaSedes() {
                             try {
                                 SedesRepositorio.agregarSede(nom, pos.first, pos.second)
                                 cargarGrafoActual()
-                                scope.launch { snackbarHostState.showSnapshot("Sede '$nom' agregada correctamente") }
+                                scope.launch { snackbarHostState.showSnackbar("Sede '$nom' agregada correctamente") }
                             } catch (e: Exception) {
-                                scope.launch { snackbarHostState.showSnapshot("Error al agregar sede: ${e.message}") }
+                                scope.launch { snackbarHostState.showSnackbar("Error al agregar sede: ${e.message}") }
                             }
                         }
                         mostrarDialogoNombreSede = false
@@ -629,9 +616,9 @@ fun PantallaSedes() {
                             try {
                                 SedesRepositorio.renombrarSede(sRenombrar.id, nom)
                                 cargarGrafoActual()
-                                scope.launch { snackbarHostState.showSnapshot("Sede renombrada a '$nom'") }
+                                scope.launch { snackbarHostState.showSnackbar("Sede renombrada a '$nom'") }
                             } catch (e: Exception) {
-                                scope.launch { snackbarHostState.showSnapshot("Error al renombrar: ${e.message}") }
+                                scope.launch { snackbarHostState.showSnackbar("Error al renombrar: ${e.message}") }
                             }
                         }
                         sedeARenombrar = null
@@ -659,10 +646,9 @@ fun PantallaSedes() {
                         try {
                             SedesRepositorio.eliminarSede(sEliminar.id)
                             cargarGrafoActual()
-                            resultadoCalculo = null
-                            scope.launch { snackbarHostState.showSnapshot("Sede eliminada correctamente") }
+                            scope.launch { snackbarHostState.showSnackbar("Sede eliminada correctamente") }
                         } catch (e: Exception) {
-                            scope.launch { snackbarHostState.showSnapshot("Error al eliminar sede: ${e.message}") }
+                            scope.launch { snackbarHostState.showSnackbar("Error al eliminar sede: ${e.message}") }
                         }
                         sedeAEliminar = null
                     }
@@ -689,10 +675,9 @@ fun PantallaSedes() {
                         try {
                             SedesRepositorio.eliminarRuta(rEliminar.id)
                             cargarGrafoActual()
-                            resultadoCalculo = null
-                            scope.launch { snackbarHostState.showSnapshot("Ruta eliminada") }
+                            scope.launch { snackbarHostState.showSnackbar("Ruta eliminada") }
                         } catch (e: Exception) {
-                            scope.launch { snackbarHostState.showSnapshot("Error al eliminar ruta: ${e.message}") }
+                            scope.launch { snackbarHostState.showSnackbar("Error al eliminar ruta: ${e.message}") }
                         }
                         rutaAEliminar = null
                     }
@@ -743,6 +728,3 @@ private fun SelectorSede(
     }
 }
 
-private suspend fun SnackbarHostState.showSnapshot(message: String) {
-    this.showSnackbar(message)
-}

@@ -6,8 +6,8 @@ Rama: `feature/integracion` (basada en `main` con los PR #1–#5). Fecha: 12/12/
 
 | Verificación | Resultado |
 |---|---|
-| `.\gradlew.bat build` | ✅ BUILD SUCCESSFUL (2 avisos del compilador, ver B y C) |
-| `.\gradlew.bat test` | ✅ 64 tests, 0 fallos |
+| `.\gradlew.bat build` | ✅ BUILD SUCCESSFUL (1 aviso del compilador, ver B) |
+| `.\gradlew.bat test` | ✅ 71 tests, 0 fallos (después de las correcciones de Sedes) |
 | `.\gradlew.bat createDistributable` | ✅ después de corregir `build.gradle.kts` (ver A) |
 | `modules("java.sql")` en `build.gradle.kts` | ✅ presente, y `java.sql` aparece en `runtime/release` del paquete |
 
@@ -22,8 +22,8 @@ Tests por clase:
 | inventario.EstadoInventarioTest | 7 | 0 |
 | envios.CapacidadMinimaTest | 10 | 0 |
 | envios.EnviosRepositorioTest | 7 | 0 |
-| sedes.DijkstraTest | 7 | 0 |
-| sedes.SedesRepositorioTest | 4 | 0 |
+| sedes.DijkstraTest | 11 | 0 |
+| sedes.SedesRepositorioTest | 7 | 0 |
 
 **Ejecutable de respaldo:** `build/compose/binaries/main/app/Mercadito/Mercadito.exe` (unos 168 MB con el runtime Java 21 incluido). Para llevarlo a otra PC hay que copiar **toda la carpeta** `Mercadito/`, no solo el `.exe`. No necesita JDK instalado.
 
@@ -53,32 +53,38 @@ Tests por clase:
 | `README.md` | Los comandos (`.\gradlew.bat run` y `.\gradlew.bat test`) y la ruta de la BD (`~/.mercadito/mercadito.db`) son correctos. Falta el contenido de B7 (guion y diapositivas). |
 
 ### C (sedes)
-| Archivo | Descripción |
-|---|---|
-| `sedes/` (falta `VistaMatriz.kt`) | **C7 no está implementado.** La pestaña "Matriz" (`PantallaSedes.kt:521-525`) muestra "Matriz de distancias completas (se implementa en C7)". `matrizDistancias()` ya existe y tiene test: falta solo la vista. |
-| `README.md:1` | El PR #4 (`feature/sedes`) agregó un espacio antes de `# Sistema Mercadito`. Se ve bien igual, pero ese archivo está fuera del paquete de C: revertir el cambio. |
-| `gradle/gradle-daemon-jvm.properties` | El PR #4 agregó este archivo (generado con `updateDaemonJvm`) con `toolchainVersion=25`. Obliga a que el daemon de Gradle corra con JDK 25 en todas las PCs y, si no lo tienen, lo descarga. Es configuración compartida del build (le toca a A) y el proyecto solo exige JDK 21 o posterior. **Resuelto:** A lo borró en `feature/integracion`; build y tests siguen en verde. C no debe volver a generarlo. |
-| `sedes/PantallaSedes.kt:432` | Aviso de deprecación: `TabRow` → usar `PrimaryTabRow`. |
-| `sedes/PantallaSedes.kt` | La pantalla no tiene título; Inventario y Envíos tienen uno `headlineSmall` arriba a la izquierda. Agregar "Sedes" con el mismo estilo. |
-| `sedes/PantallaSedes.kt:125-128` | Si `cargarGrafo()` falla, se queda para siempre en "Cargando grafo de sedes…". Mostrar el error y un botón para reintentar. |
-| `sedes/PantallaSedes.kt:727` | La extensión `showSnapshot` solo llama a `showSnackbar`, y el nombre confunde. Llamar a `showSnackbar` directamente. |
-| `sedes/VistaDijkstra.kt:83-87` | Doble título: "Animación paso a paso de Dijkstra" encima del título de la plantilla ("Dijkstra desde …"). Dejar solo el botón "Animar". |
-| `sedes/VistaDijkstra.kt:102` | Panel lateral por defecto (380 dp) en una columna del 65 % y además `PanelExtraDijkstra` de 180 dp fijos: el lienzo del grafo queda chico. Pasar `anchoPanelLateral = 300.dp` y bajar el alto del panel extra o hacerlo plegable. |
-| `sedes/VistaGrafo.kt` (líneas 192, 268, 288) | Etiquetas del lienzo de 11–12 sp: subir a 13 sp como mínimo para el proyector. |
-| `sedes/VistaDijkstra.kt`, `sedes/PantallaSedes.kt` | Las tarjetas usan `surfaceVariant`; en Inventario se usa `Card` por defecto. Detalle menor de consistencia. |
+C7 llegó en el PR #7. Las correcciones de abajo las hizo A en `feature/correcciones-sedes` (13/12), comparando el código con los prompts C1 y C4–C7.
+
+| Archivo | Descripción | Estado |
+|---|---|---|
+| `sedes/VistaMatriz.kt` | **C7** implementado (PR #7). | Hecho |
+| `sedes/PantallaSedes.kt`, `ModelosSedes.kt` | **La app se cerraba** en tres casos: al calcular con una sede borrada, al agregar una sede con un resultado en pantalla y al pulsar "Ver animación" en la matriz (se usaba el id de la sede como posición). Ahora `calcularRuta` (en `ModelosSedes.kt`) convierte ids a posiciones, y cada recarga del grafo recalcula el resultado o lo limpia. | Corregido |
+| `sedes/VistaDijkstra.kt`, `Dijkstra.kt` | **Animación (C6):** el camino final nunca se pintaba (el paso FIN no trae camino); la arista que se relaja nunca se veía en azul; el par nuevo de la cola no salía en verde; la leyenda estaba incompleta; las líneas de código resaltadas no correspondían al código mostrado. Además, al limpiar el resultado quedaba la animación anterior. | Corregido |
+| `sedes/VistaGrafo.kt` | Arrastrar una sede escribía en la BD en cada movimiento y el gesto se cortaba. Ahora se guarda al soltar (como pide C4). Letras del lienzo a 13 sp. | Corregido |
+| `sedes/PantallaSedes.kt` | Si `cargarGrafo()` fallaba, quedaba en "Cargando…" para siempre: ahora muestra el error y "Reintentar". | Corregido |
+| `sedes/SedesRepositorio.kt` | Un nombre repetido mostraba el error crudo de SQLite; ahora "Ya existe una sede llamada '…'". Nombre vacío rechazado. | Corregido |
+| `sedes/PantallaSedes.kt` | `TabRow` deprecado → `PrimaryTabRow`; título "Sedes"; se quitó la extensión `showSnapshot`. | Corregido |
+| `sedes/VistaDijkstra.kt`, `VistaMatriz.kt` | Título duplicado y panel lateral de 380 dp → 300 dp, como Inventario. | Corregido |
+| `sedes/Dijkstra.kt` | Erratas ("tentación", "Ejecucción") y `curr` → `actual`. | Corregido |
+| `test/sedes/` | Tests nuevos: grafo de un nodo, camino al propio origen, cada nodo se extrae una vez, líneas de código de cada paso, nombres repetidos y `calcularRuta` con ids. | Hecho |
+| `README.md:1` | Espacio antes de `# Sistema Mercadito` (venía del PR #4). | Corregido |
+| `gradle/gradle-daemon-jvm.properties` | Lo agregó el PR #4 con `toolchainVersion=25`; A lo borró en `feature/integracion`. C no debe volver a generarlo. | Corregido |
+| `sedes/VistaDijkstra.kt`, `sedes/PantallaSedes.kt` | Las tarjetas usan `surfaceVariant`; en Inventario se usa `Card` por defecto. Detalle menor. | Aceptado |
 
 **Lo que sí es consistente en los 3 módulos:** los tres usan `PlantillaVisualizacion` y `rememberControladorAnimacion`, los colores salen siempre de `ColoresAnimacion` (no hay colores sueltos en los módulos), errores con Snackbar, el layout de dos columnas (izquierda ~35 % con scroll, derecha la animación) y los algoritmos sin imports de Compose ni de `java.sql`.
 
 ## 3. Checklist para la v1.0
-- [ ] **C:** implementar C7 (`sedes/VistaMatriz.kt`) y conectarlo en la pestaña "Matriz".
-- [ ] **B y C:** aplicar los ajustes visuales de arriba (fuentes ≥ 13 sp, leyenda de Envíos, títulos, `anchoPanelLateral = 300.dp`).
-- [ ] **C:** revertir el espacio en `README.md:1` (cambio fuera de su paquete).
+- [x] **C:** implementar C7 (`sedes/VistaMatriz.kt`) y conectarlo en la pestaña "Matriz" (PR #7).
+- [ ] **B:** aplicar los ajustes visuales de arriba (fuentes ≥ 13 sp, leyenda de Envíos, título, `anchoPanelLateral = 300.dp`). Los de C ya están hechos.
+- [x] Quitar el espacio en `README.md:1` (venía del PR #4).
+- [x] **A:** corregir los errores de Sedes que cerraban la app y la animación de Dijkstra (`feature/correcciones-sedes`).
+- [ ] **C:** hacer pull de `main` antes de seguir en `feature/sedes`, y repasar las correcciones para la defensa.
 - [x] **A:** borrar `gradle/gradle-daemon-jvm.properties`, que agregó el PR #4 (hecho en `feature/integracion`).
-- [ ] **B y C:** dejar el build sin avisos del compilador (`PanelIteraciones.kt:263`, `PantallaSedes.kt:432`).
+- [ ] **B:** dejar el build sin avisos del compilador (`PanelIteraciones.kt:263`). El de `PantallaSedes.kt` ya está corregido.
 - [ ] **A:** poner los nombres reales de los integrantes en `PantallaInicio.kt` (`SeccionIntegrantes`).
 - [ ] **B:** README final, guion y diapositivas (B7). Usar los nombres reales en la tabla de integrantes.
 - [ ] **Todos:** ejecutar `docs/plan-pruebas.md` completo (INV, ENV, SED) con `.\gradlew.bat run`, empezando con "Restaurar datos de ejemplo", y marcar cada caso.
 - [ ] **A:** probar `Mercadito.exe` en otra PC sin JDK. Copiar la carpeta `Mercadito/` completa y verificar que se crea `~/.mercadito/mercadito.db`.
 - [ ] **A:** volver a generar `createDistributable` después de los últimos merges y guardar una copia en USB o en la nube.
 - [ ] **Todos:** simulacro de defensa (`docs/prompts/X4-simulacro-defensa.md`).
-- [ ] **A:** PR de `feature/integracion` → `main` con build y tests en verde.
+- [x] **A:** PR de `feature/integracion` → `main` con build y tests en verde (PR #6).

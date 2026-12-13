@@ -70,3 +70,59 @@ data class GrafoSedes(
      */
     val nombres: List<String> get() = sedes.map { it.nombre }
 }
+
+/**
+ * Resultado completo de la ruta más corta entre dos sedes, listo para mostrar y animar.
+ *
+ * Los índices de [distancias], [predecesores], [caminoNodos] y [caminoAristas] son posiciones
+ * 0..V-1 en el [GrafoSedes] con el que se calculó; [origenId] y [destinoId] son ids de la BD.
+ */
+data class ResultadoCalculo(
+    val origenId: Int,
+    val destinoId: Int,
+    val distancias: List<Int>,
+    val predecesores: List<Int>,
+    val caminoNodos: List<Int>,
+    val caminoAristas: Set<Pair<Int, Int>>,
+    val distanciaTotal: Int,
+    val pasos: List<PasoDijkstra>
+)
+
+/**
+ * Ejecuta Dijkstra desde la sede [origenId] (registrando los pasos de la animación) y arma el
+ * camino hasta [destinoId].
+ *
+ * Las sedes se eligen por id (lo que guarda la UI), pero Dijkstra trabaja con posiciones 0..V-1.
+ * Toda la conversión se hace aquí con [GrafoSedes.indiceDe]: usar un id como posición daba la
+ * sede equivocada o un IndexOutOfBounds.
+ *
+ * @return null si el origen o el destino ya no existen en [grafo] (por ejemplo, se eliminaron).
+ */
+fun calcularRuta(grafo: GrafoSedes, origenId: Int, destinoId: Int): ResultadoCalculo? {
+    val idxOrigen = grafo.sedes.indexOfFirst { it.id == origenId }
+    val idxDestino = grafo.sedes.indexOfFirst { it.id == destinoId }
+    if (idxOrigen == -1 || idxDestino == -1) return null
+
+    val solver = Dijkstra(grafo.G, grafo.nombres)
+    val pasos = mutableListOf<PasoDijkstra>()
+    solver.dijkstra(idxOrigen, pasos)
+    val camino = solver.reconstruirCamino(idxDestino)
+
+    // Cada arista del camino en los dos sentidos, porque el grafo es no dirigido.
+    val aristas = mutableSetOf<Pair<Int, Int>>()
+    for (k in 0 until camino.size - 1) {
+        aristas.add(Pair(camino[k], camino[k + 1]))
+        aristas.add(Pair(camino[k + 1], camino[k]))
+    }
+
+    return ResultadoCalculo(
+        origenId = origenId,
+        destinoId = destinoId,
+        distancias = solver.dist.toList(),
+        predecesores = solver.p.toList(),
+        caminoNodos = camino,
+        caminoAristas = aristas,
+        distanciaTotal = solver.dist[idxDestino],
+        pasos = pasos
+    )
+}
