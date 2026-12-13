@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -54,13 +55,16 @@ object ColoresAnimacion {
 /** Una entrada de la leyenda: un color y lo que significa. */
 data class ItemLeyenda(val color: Color, val texto: String)
 
-/** Muestra la leyenda en una fila: un círculo de color seguido de su significado. */
+/**
+ * Muestra la leyenda: un círculo de color seguido de su significado, alineada a la derecha.
+ * Si no cabe en una línea, los ítems bajan a la siguiente (FlowRow) en vez de cortarse.
+ */
 @Composable
 fun LeyendaColores(items: List<ItemLeyenda>, modifier: Modifier = Modifier) {
-    Row(
+    FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         for (item in items) {
             Row(verticalAlignment = Alignment.CenterVertically) {
