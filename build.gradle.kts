@@ -36,6 +36,12 @@ compose.desktop {
     application {
         mainClass = "mercadito.MainKt"
 
+        // Empaqueta con el JDK 21 del toolchain (foojay lo descarga y trae jpackage).
+        // Sin esto se usa el JAVA_HOME, y el JBR de Android Studio no incluye jpackage.
+        javaHome = javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(21))
+        }.get().metadata.installationPath.asFile.absolutePath
+
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "Mercadito"
